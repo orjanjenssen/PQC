@@ -211,9 +211,11 @@ def parse_server_hello(body: bytes) -> dict:
     res = {"version": legacy, "cipher": cipher, "hrr": rnd == HRR_RANDOM, "group": None}
     if o + 2 <= len(body):
         elen = u16(body, o); o += 2
-        end = o + elen
+        end = min(o + elen, len(body))  # stol ikke på lengdefeltet fra serveren
         while o + 4 <= end:
             et, el = u16(body, o), u16(body, o + 2)
+            if o + 4 + el > end:
+                break  # avkuttet utvidelse – ignorer resten
             ed = body[o + 4:o + 4 + el]
             if et == 0x002B and el >= 2:
                 res["version"] = u16(ed, 0)
