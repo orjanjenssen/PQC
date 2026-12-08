@@ -42,8 +42,12 @@ Testet i utviklingsmiljø:
 - IKEv2 mot simulert responder (cookie, INVALID_KE, ADDKE ML-KEM-768); pakken validert med scapy.
 - API, basic auth, allowlist, Footprints-/CSV-/JSON-eksport, UI (Playwright-skjermbilder, ingen konsollfeil).
 
+- `docker build` (python:3.13-slim, Docker 29.9 / Compose v5.7): bygger uten endringer i Dockerfile.
+  Container kjører som uid 10001 (pq), HEALTHCHECK = healthy, /healthz uten auth, /api/* gir 401 uten auth.
+  `docker compose config` validerer. NB: bak TLS-inspiserende proxy feiler `pip install` med
+  CERTIFICATE_VERIFY_FAILED – da må proxyens CA gis til pip (f.eks. build-secret + PIP_CERT), ikke skru av verifisering.
+
 **Ikke testet:**
-- `docker build` (Docker Hub var sperret i utviklingsmiljøet).
 - Ekte hybrid TLS-server (OpenSSL 3.5+/Cloudflare) og ekte IOS XE 26.1 med `pqc mlkem768`.
 - SMTP STARTTLS mot ekte e-postserver, DNSSEC/DKIM mot ekte soner.
 
