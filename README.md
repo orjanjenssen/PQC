@@ -88,6 +88,18 @@ deloppgave per funn med frist og Cisco-eksempel).
 API: `/api/docs` (OpenAPI). `POST /api/scans`, `GET /api/scans/{id}`,
 `/api/scans/{id}/services.csv`, `/footprints.txt`, `/export.json`.
 
+### Tester
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/pytest                      # parsertester mot lokale stub-servere (ingen nett)
+.venv/bin/pytest -m network -s        # mot www.cloudflare.com:443 (forvent X25519MLKEM768)
+PQ_SSH_TARGET=<host>:22 .venv/bin/pytest -m network -s   # + OpenSSH 10 (mlkem768x25519-sha256)
+```
+
+Nettverkstestene skriver ut sertifikatutsteder. Står det en intern proxy-CA der,
+svarte en TLS-inspiserende proxy, ikke målet.
+
 ### Score
 
 0–100, 100 = høyest risiko. Lav 0–24, Middels 25–49, Forhøyet 50–69, Høy 70–100.

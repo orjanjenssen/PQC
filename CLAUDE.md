@@ -23,7 +23,8 @@ app/
     scoring.py         5 dimensjoner (vekter 21/40/13/13/13), funn med Cisco-CLI, matrise, inventar, 30/90/365-plan
     util.py            Socket-hjelpere, SMTP STARTTLS
   static/              index.html + app.css + app.js (vanilla JS/SVG, ingen CDN – CSP: script-src 'self', ingen inline JS)
-Dockerfile, docker-compose.yml, .env.example, requirements.txt, README.md
+tests/                 pytest: parsere + prober mot lokale stub-servere; test_network.py kun med -m network
+Dockerfile, docker-compose.yml, .env.example, requirements.txt, requirements-dev.txt, pytest.ini, README.md
 ```
 
 ### Nøkkelbeslutninger
@@ -62,7 +63,7 @@ Testet i utviklingsmiljø:
    Commit og push til standardgrenen.
 2. Kjør `docker build` og fiks eventuelle feil.
 3. Test mot en offentlig hybrid-server (f.eks. www.cloudflare.com:443) og OpenSSH 10 – forvent X25519MLKEM768 / mlkem768x25519-sha256.
-4. Legg til pytest-tester for parserne (`parse_server_hello`, `read_kexinit`, `ike.parse_response`) med de lokale stub-serverne.
+4. ~~pytest-tester for parserne~~ – gjort: `tests/` (50 tester, lokale TCP/UDP-stubber). `pytest -m network` for ekte servere.
 5. Verifiser IKEv2-proben mot en IOS XE 26.1-ruter med `pqc mlkem768 optional`, sammenlign med `show crypto ikev2 sa detailed`.
 
 ## Kjøre lokalt
