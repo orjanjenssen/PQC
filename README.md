@@ -124,4 +124,5 @@ svarte en TLS-inspiserende proxy, ikke målet.
   fra nettet – de listes i rapportens seksjon 07.
 - IKEv2-ML-KEM-ID-ene (35/36/37) følger draft-ietf-ipsecme-ikev2-mlkem og er testet mot en
   simulert responder, ikke mot fysisk IOS XE 26.1. Verifiser første gang med
-  `show crypto ikev2 sa detailed` på en boks med `pqc mlkem768`.
+  `show crypto ikev2 sa detailed` på en boks med `pqc mlkem768`. Se testplanen i
+  [`docs/testplan-ikev2-cisco.md`](docs/testplan-ikev2-cisco.md).
