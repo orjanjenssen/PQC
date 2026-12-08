@@ -126,3 +126,4 @@ svarte en TLS-inspiserende proxy, ikke målet.
   simulert responder, ikke mot fysisk IOS XE 26.1. Verifiser første gang med
   `show crypto ikev2 sa detailed` på en boks med `pqc mlkem768`. Se testplanen i
   [`docs/testplan-ikev2-cisco.md`](docs/testplan-ikev2-cisco.md).
+- Kobling mot NSA-advisory PP-26-4956, CNSA 2.0 og NSM: [`docs/nsa-nsm-mapping.md`](docs/nsa-nsm-mapping.md).

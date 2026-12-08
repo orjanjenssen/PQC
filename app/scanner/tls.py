@@ -242,6 +242,16 @@ def _parse_ske_group(body: bytes, cipher: int) -> int | None:
     return None
 
 
+def tls12_kex_label(info: dict) -> str:
+    """Navn på nøkkelutvekslingen i et TLS <= 1.2-håndtrykk."""
+    g = info.get("group")
+    if g:
+        return GROUP_NAMES.get(g, hex(g))
+    if info.get("cipher") in RSA_KX_CIPHERS:
+        return "RSA-nøkkeltransport (ingen FS)"
+    return "DHE"
+
+
 # ------------------------------------------------------------ prober
 def _open(host, port, timeout, starttls):
     s = connect(host, port, timeout)
@@ -407,15 +417,17 @@ def scan_tls(host, port, sni=None, timeout=6.0, starttls=None) -> dict:
                              "cipher": CIPHER_NAMES.get(sh["cipher"], hex(sh["cipher"]))}
         if sh["version"] == 0x0304:
             r["versions"]["TLS 1.3"] = True
-        if g in HYBRID_GROUPS:
-            r["kex_state"] = "hybrid"
-        elif g in PURE_PQ_GROUPS:
-            r["kex_state"] = "pq"
-        elif g in DRAFT_GROUPS:
-            r["kex_state"] = "draft"
-        else:
-            r["kex_state"] = "classical"
-        r["kex_group"] = r["hybrid_probe"]["group"]
+            if g in HYBRID_GROUPS:
+                r["kex_state"] = "hybrid"
+            elif g in PURE_PQ_GROUPS:
+                r["kex_state"] = "pq"
+            elif g in DRAFT_GROUPS:
+                r["kex_state"] = "draft"
+            else:
+                r["kex_state"] = "classical"
+            r["kex_group"] = r["hybrid_probe"]["group"]
+        # Svarte serveren med TLS <= 1.2 finnes ingen key_share i ServerHello.
+        # Gruppen leses da fra ServerKeyExchange i versjonsprobene (steg 3).
     except TLSAlert as e:
         r["errors"].append(f"hybrid-probe: alert {e.desc}")
     except Exception as e:  # noqa: BLE001
@@ -450,9 +462,12 @@ def scan_tls(host, port, sni=None, timeout=6.0, starttls=None) -> dict:
 
     if "kex_state" not in r and tls12_info:
         r["kex_state"] = "classical"
-        g = tls12_info.get("group")
-        r["kex_group"] = GROUP_NAMES.get(g, "RSA/DHE") if g else "RSA/DHE"
+        r["kex_group"] = tls12_kex_label(tls12_info)
         r["tls12_cipher"] = CIPHER_NAMES.get(tls12_info["cipher"], hex(tls12_info["cipher"]))
+    if "kex_state" not in r and "hybrid_probe" in r:
+        # Serveren svarte (TLS <= 1.2), men versjonsprobene ga ingen gruppe
+        r["kex_state"] = "classical"
+        r["kex_group"] = None
 
     # 4) sertifikatkjede
     try:
