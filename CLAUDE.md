@@ -41,14 +41,19 @@ Testet i utviklingsmiljø:
 - SSH mot OpenSSH 9.6 (sntrup761x25519 gjenkjent som hybrid).
 - IKEv2 mot simulert responder (cookie, INVALID_KE, ADDKE ML-KEM-768); pakken validert med scapy.
 - API, basic auth, allowlist, Footprints-/CSV-/JSON-eksport, UI (Playwright-skjermbilder, ingen konsollfeil).
-
 - `docker build` (python:3.13-slim, Docker 29.9 / Compose v5.7): bygger uten endringer i Dockerfile.
   Container kjører som uid 10001 (pq), HEALTHCHECK = healthy, /healthz uten auth, /api/* gir 401 uten auth.
   `docker compose config` validerer. NB: bak TLS-inspiserende proxy feiler `pip install` med
   CERTIFICATE_VERIFY_FAILED – da må proxyens CA gis til pip (f.eks. build-secret + PIP_CERT), ikke skru av verifisering.
+- TLS-probe mot www.cloudflare.com:443 fra containeren (SCAN_ALLOW=0.0.0.0/0 kun i testcontaineren):
+  ServerHello med X25519MLKEM768, TLS 1.3, `kex_state=hybrid`; full API-skann -> score 9 (Lav), CSV ok.
+  **Forbehold:** testmiljøets egress-gateway terminerer TLS (sertkjeden var utstedt av «Egress Gateway CA»),
+  så svaret kom fra gatewayens TLS-stakk, ikke Cloudflare. Det bekrefter at ClientHello/ServerHello-parsing
+  fungerer mot en ekte hybrid-stakk, men må gjentas fra VM-en (`pytest -m network`).
 
 **Ikke testet:**
-- Ekte hybrid TLS-server (OpenSSL 3.5+/Cloudflare) og ekte IOS XE 26.1 med `pqc mlkem768`.
+- Direkte mot Cloudflare/OpenSSL 3.5+ uten mellomliggende TLS-proxy, og ekte IOS XE 26.1 med `pqc mlkem768`.
+- SSH mot OpenSSH 10 (mlkem768x25519-sha256).
 - SMTP STARTTLS mot ekte e-postserver, DNSSEC/DKIM mot ekte soner.
 
 ## Neste steg (forslag)
