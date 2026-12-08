@@ -1,0 +1,5 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+dnspython>=2.6
+cryptography>=43
+paramiko>=3.4

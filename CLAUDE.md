@@ -1,0 +1,75 @@
+# CLAUDE.md – PQ-sjekk
+
+On-prem Post-Quantum Readiness-skanner for Kystverket. Skanner egne servere,
+Cisco-bokser og VPN-er og viser hvilke som forhandler hybrid post-kvante
+nøkkelutveksling. UI og tekster er på norsk (bokmål).
+
+## Prioriteringer (eierens krav)
+1. **Sikkerhet først**, deretter funksjonalitet, deretter design.
+2. Ikke fjern eller lås eksisterende funksjonalitet uten at det er bedt om.
+3. Implementer direkte; ta alltid med deploy-kommandoer når noe endres.
+4. Ikke hopp over steg eller gjør stille antakelser – si fra hvis noe er uklart.
+
+## Arkitektur
+```
+app/
+  main.py              FastAPI: REST-API, SQLite (/data/pqsjekk.db), bakgrunnstråder, basic auth, CSP
+  scanner/
+    engine.py          Mål -> tjenester (allowlist SCAN_ALLOW, portprofiler, discovery) -> prober
+    tls.py             Egenbygd ClientHello (X25519MLKEM768 m.fl.), versjonsprober, sertkjede via ssl
+    ssh.py             Leser KEXINIT etter banner; vertsnøkler via paramiko (ingen innlogging)
+    ike.py             IKEv2 IKE_SA_INIT med ADDKE1=ML-KEM (RFC 9370), COOKIE/INVALID_KE, svak-gruppe-probe
+    dnscheck.py        Underdomene-ordliste, MX, DNSSEC-algoritmer, DKIM-nøkkelstørrelse
+    scoring.py         5 dimensjoner (vekter 21/40/13/13/13), funn med Cisco-CLI, matrise, inventar, 30/90/365-plan
+    util.py            Socket-hjelpere, SMTP STARTTLS
+  static/              index.html + app.css + app.js (vanilla JS/SVG, ingen CDN – CSP: script-src 'self', ingen inline JS)
+Dockerfile, docker-compose.yml, .env.example, requirements.txt, README.md
+```
+
+### Nøkkelbeslutninger
+- ClientHello bygges i Python slik at verten ikke trenger OpenSSL 3.5. Proben stopper etter
+  ServerHello/HRR; valgt `key_share`-gruppe avgjør hybrid/klassisk.
+- ML-KEM-768 encapsulation key genereres med gyldige koeffisienter (< q) så servere som gjør
+  FIPS 203-modulus-sjekk ikke avviser.
+- IKEv2 ML-KEM transform-ID-er: 35/36/37 = ML-KEM-512/768/1024 (draft-ietf-ipsecme-ikev2-mlkem), transform-type 6 = ADDKE1.
+- Score: 0–100, 100 = høyest risiko. Bånd: Lav 0–24, Middels 25–49, Forhøyet 50–69, Høy 70–100.
+- All HTML fra serverdata escapes med `esc()` i app.js. Behold det.
+
+## Status
+Testet i utviklingsmiljø:
+- TLS mot OpenSSL 3.0 s_server (RSA-1024/SHA-1/TLS 1.0, RSA-2048 TLS 1.2/1.3) og en stub som svarer X25519MLKEM768.
+- SSH mot OpenSSH 9.6 (sntrup761x25519 gjenkjent som hybrid).
+- IKEv2 mot simulert responder (cookie, INVALID_KE, ADDKE ML-KEM-768); pakken validert med scapy.
+- API, basic auth, allowlist, Footprints-/CSV-/JSON-eksport, UI (Playwright-skjermbilder, ingen konsollfeil).
+
+**Ikke testet:**
+- `docker build` (Docker Hub var sperret i utviklingsmiljøet).
+- Ekte hybrid TLS-server (OpenSSL 3.5+/Cloudflare) og ekte IOS XE 26.1 med `pqc mlkem768`.
+- SMTP STARTTLS mot ekte e-postserver, DNSSEC/DKIM mot ekte soner.
+
+## Neste steg (forslag)
+1. Bruk det **eksisterende** GitHub-repoet `PQC` (ikke opprett nytt). Klon det, sjekk hva som
+   ligger der fra før, og flett inn denne koden uten å overskrive eksisterende filer uten å spørre.
+   Commit og push til standardgrenen.
+2. Kjør `docker build` og fiks eventuelle feil.
+3. Test mot en offentlig hybrid-server (f.eks. www.cloudflare.com:443) og OpenSSH 10 – forvent X25519MLKEM768 / mlkem768x25519-sha256.
+4. Legg til pytest-tester for parserne (`parse_server_hello`, `read_kexinit`, `ike.parse_response`) med de lokale stub-serverne.
+5. Verifiser IKEv2-proben mot en IOS XE 26.1-ruter med `pqc mlkem768 optional`, sammenlign med `show crypto ikev2 sa detailed`.
+
+## Kjøre lokalt
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+SCAN_ALLOW=10.0.0.0/8,127.0.0.0/8 DATA_DIR=./data .venv/bin/uvicorn app.main:app --reload --port 8080
+```
+
+## Deploy
+```bash
+cp .env.example .env && nano .env      # SCAN_ALLOW, DNS_SERVERS, PQ_USER/PQ_PASS
+docker compose up -d --build
+curl -u pq:<passord> http://localhost:8080/healthz
+```
+
+## Ikke gjør
+- Ikke commit `.env`.
+- Ikke sett `SCAN_ALLOW=0.0.0.0/0` i produksjon.
+- Ikke legg inn eksterne CDN-er eller inline-script (bryter CSP og on-prem-kravet).

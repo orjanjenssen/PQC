@@ -1,0 +1,15 @@
+services:
+  pqsjekk:
+    build: .
+    image: pqsjekk:latest
+    container_name: pqsjekk
+    restart: unless-stopped
+    ports:
+      - "8080:8080"          # legg gjerne bak eksisterende reverse proxy med TLS
+    env_file: .env
+    volumes:
+      - pqdata:/data
+    # Tips: bruk «network_mode: host» hvis containeren skal skanne nett
+    # som ikke rutes fra docker-bridgen (og fjern da «ports»).
+volumes:
+  pqdata:

@@ -1,0 +1,231 @@
+"""Orkestrering: mål -> tjenester -> prober -> rådata."""
+from __future__ import annotations
+
+import ipaddress
+import os
+import re
+import socket
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.parse import urlparse
+
+from . import dnscheck
+from .ike import scan_ike
+from .ssh import scan_ssh
+from .tls import scan_tls
+from .util import is_ip
+
+# port -> (probe, tjenestetype)
+PROFILES = {
+    "web":  {443: ("tls", "web"), 8443: ("tls", "web"), 4443: ("tls", "web"), 9443: ("tls", "mgmt")},
+    "mail": {25: ("smtp", "mail"), 587: ("smtp", "mail"), 465: ("tls", "mail"), 993: ("tls", "mail"), 995: ("tls", "mail")},
+    "ssh":  {22: ("ssh", "ssh")},
+    "vpn":  {500: ("ike", "vpn")},
+    "ldap": {636: ("tls", "ldaps"), 3269: ("tls", "ldaps")},
+}
+DEFAULT_PROFILES = ["web", "ssh", "vpn", "mail"]
+PORT_DEFAULTS = {p: v for prof in PROFILES.values() for p, v in prof.items()}
+PORT_DEFAULTS.update({2222: ("ssh", "ssh"), 4500: ("ike", "vpn")})
+CHANNEL_LABEL = {"web": "Web", "mgmt": "Administrasjon", "mail": "E-post", "ssh": "SSH", "vpn": "VPN", "ldaps": "LDAPS"}
+
+MAX_HOSTS = int(os.environ.get("MAX_HOSTS", "256"))
+MAX_SERVICES = int(os.environ.get("MAX_SERVICES", "400"))
+WORKERS = int(os.environ.get("SCAN_WORKERS", "24"))
+TIMEOUT = float(os.environ.get("SCAN_TIMEOUT", "6"))
+
+
+def allowlist():
+    raw = os.environ.get("SCAN_ALLOW", "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128,fc00::/7")
+    return [ipaddress.ip_network(x.strip(), strict=False) for x in raw.split(",") if x.strip()]
+
+
+def allowed(ip: str, nets) -> bool:
+    a = ipaddress.ip_address(ip)
+    return any(a in n for n in nets if n.version == a.version)
+
+
+PORT_RE = re.compile(r"^(\d+)(?:/(tls|ssh|smtp|ike))?$")
+
+
+def parse_extra_ports(s: str) -> dict:
+    out = {}
+    for tok in re.split(r"[,\s]+", s or ""):
+        m = PORT_RE.match(tok.strip())
+        if m:
+            p = int(m.group(1))
+            kind = m.group(2) or ("ssh" if p in (22, 2222) else "ike" if p in (500, 4500) else "tls")
+            out[p] = (kind, {"ssh": "ssh", "ike": "vpn", "smtp": "mail"}.get(kind, "web"))
+    return out
+
+
+def build_targets(text: str, profiles: list[str], extra_ports: str, discover: bool, log) -> tuple[list[dict], dict]:
+    """Returnerer (tjenesteliste, domeneinfo)."""
+    nets = allowlist()
+    res = dnscheck.resolver()
+    ports = {}
+    for p in profiles or DEFAULT_PROFILES:
+        ports.update(PROFILES.get(p, {}))
+    ports.update(parse_extra_ports(extra_ports))
+
+    hosts = []        # (navn, ip, portmap, rolle)
+    domains = set()
+    skipped = []
+    for tok in re.split(r"[\s,;]+", text.strip()):
+        if not tok:
+            continue
+        explicit = None
+        if "://" in tok:
+            u = urlparse(tok)
+            name = u.hostname
+            p = u.port or {"https": 443, "ldaps": 636, "ssh": 22, "smtp": 25, "ike": 500}.get(u.scheme, 443)
+            kind = {"ssh": ("ssh", "ssh"), "smtp": ("smtp", "mail"), "ike": ("ike", "vpn"),
+                    "ldaps": ("tls", "ldaps")}.get(u.scheme, ("tls", "web"))
+            explicit = {p: kind}
+        elif "/" in tok:
+            try:
+                net = ipaddress.ip_network(tok, strict=False)
+            except ValueError:
+                skipped.append(f"{tok}: ugyldig nett"); continue
+            if net.num_addresses > MAX_HOSTS + 2:
+                skipped.append(f"{tok}: større enn MAX_HOSTS ({MAX_HOSTS})"); continue
+            for ip in (net.hosts() if net.num_addresses > 2 else net):
+                hosts.append((str(ip), str(ip), ports, None, False))
+            continue
+        elif tok.count(":") == 1 and not tok.startswith("["):
+            name, p = tok.split(":")
+            p = int(p)
+            explicit = {p: ports.get(p) or PORT_DEFAULTS.get(p, ("tls", "web"))}
+        else:
+            name = tok.strip("[]")
+        if is_ip(name):
+            hosts.append((name, name, explicit or ports, None, bool(explicit)))
+            continue
+        name = name.lower().rstrip(".")
+        if discover and not explicit:
+            domains.add(name)
+            log(f"Oppdager navn under {name} …")
+            found = dnscheck.discover(name, res)
+            if not found:
+                skipped.append(f"{name}: ingen navn funnet i DNS")
+            for n, info in found.items():
+                for ip in info["ips"][:2]:
+                    hosts.append((n, ip, ports, info["role"], False))
+        else:
+            ips = dnscheck.resolve_host(name, res)
+            if not ips:
+                skipped.append(f"{name}: løses ikke i DNS")
+            for ip in ips[:2]:
+                hosts.append((name, ip, explicit or ports, None, bool(explicit)))
+
+    # allowlist + dedup
+    seen, final = set(), []
+    for name, ip, pm, role, expl in hosts:
+        if not allowed(ip, nets):
+            skipped.append(f"{name} ({ip}): utenfor SCAN_ALLOW")
+            continue
+        if (name, ip) in seen:
+            continue
+        seen.add((name, ip))
+        final.append((name, ip, pm, role, expl))
+        if len(final) >= MAX_HOSTS:
+            skipped.append(f"stoppet ved MAX_HOSTS={MAX_HOSTS}")
+            break
+
+    services = []
+    for name, ip, pm, role, expl in final:
+        for port, (probe, channel) in pm.items():
+            if role == "mail" and channel == "web" and port not in (443,):
+                continue
+            services.append({"host": name, "ip": ip, "port": port, "probe": probe, "channel": channel,
+                             "transport": "udp" if probe == "ike" else "tcp", "explicit": expl})
+    dinfo = {"domains": sorted(domains), "skipped": skipped}
+    return services, dinfo
+
+
+def tcp_open(ip, port, timeout=1.5) -> bool:
+    try:
+        with socket.create_connection((ip, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def run_probe(svc: dict) -> dict:
+    t0 = time.time()
+    host, ip, port = svc["host"], svc["ip"], svc["port"]
+    sni = host if not is_ip(host) else None
+    try:
+        if svc["probe"] == "tls":
+            r = scan_tls(ip, port, sni=sni, timeout=TIMEOUT)
+        elif svc["probe"] == "smtp":
+            r = scan_tls(ip, port, sni=sni, timeout=TIMEOUT + 4, starttls="smtp")
+        elif svc["probe"] == "ssh":
+            r = scan_ssh(ip, port, timeout=TIMEOUT)
+        elif svc["probe"] == "ike":
+            r = scan_ike(ip, port, timeout=min(TIMEOUT, 3))
+        else:
+            r = {"kex_state": "unverifiable", "errors": ["ukjent probe"]}
+    except Exception as e:  # noqa: BLE001
+        r = {"kex_state": "unverifiable", "errors": [f"{e.__class__.__name__}: {e}"]}
+    r["elapsed_ms"] = int((time.time() - t0) * 1000)
+    return {**svc, **r}
+
+
+def run_scan(text: str, profiles: list[str], extra_ports: str, discover: bool, progress) -> dict:
+    """progress(fase, ferdig, totalt, melding)"""
+    started = time.time()
+    logs = []
+
+    def log(m):
+        logs.append(m)
+        progress("discover", 0, 1, m)
+
+    services, dinfo = build_targets(text, profiles, extra_ports, discover, log)
+    progress("ports", 0, len(services), f"Sjekker {len(services)} host/port-kombinasjoner")
+
+    # Portsjekk (TCP); UDP/500 går rett til IKE-proben
+    open_svcs = []
+    done = 0
+    with ThreadPoolExecutor(max_workers=64) as ex:
+        futs = {}
+        for s in services:
+            if s["transport"] == "udp":
+                open_svcs.append(s)
+            else:
+                futs[ex.submit(tcp_open, s["ip"], s["port"])] = s
+        for f in as_completed(futs):
+            done += 1
+            if f.result():
+                open_svcs.append(futs[f])
+            if done % 20 == 0:
+                progress("ports", done, len(futs), f"{len(open_svcs)} åpne så langt")
+    open_svcs = open_svcs[:MAX_SERVICES]
+
+    results = []
+    progress("probe", 0, len(open_svcs), f"Håndtrykk mot {len(open_svcs)} tjenester")
+    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+        futs = [ex.submit(run_probe, s) for s in open_svcs]
+        for i, f in enumerate(as_completed(futs), 1):
+            r = f.result()
+            # IKE uten svar på UDP er sannsynligvis ingen VPN – ta bare med hvis noe svarte
+            if r["probe"] == "ike" and r.get("kex_state") == "unverifiable" and not r.get("notifies"):
+                r["_silent"] = True
+            results.append(r)
+            progress("probe", i, len(futs), f'{r["host"]}:{r["port"]} → {r.get("kex_state")}')
+
+    # Stille IKE-mål tas bare med når de var eksplisitt oppgitt (host:500)
+    results = [r for r in results if not r.get("_silent") or r.get("explicit")]
+
+    progress("dns", 0, 1, "Leser DNSSEC og DKIM")
+    domain_info = {"skipped": dinfo["skipped"], "domains": {}}
+    for d in dinfo["domains"]:
+        try:
+            domain_info["domains"][d] = {"dnssec": dnscheck.dnssec(d), "dkim": dnscheck.dkim(d)}
+        except Exception as e:  # noqa: BLE001
+            domain_info["domains"][d] = {"error": str(e)}
+
+    for i, r in enumerate(sorted(results, key=lambda x: (x["host"], x["port"]))):
+        r["id"] = f"S{i + 1:03d}"
+    results.sort(key=lambda x: x["id"])
+    return {"services": results, "domain_info": domain_info, "log": logs,
+            "candidates": len(services), "duration_s": round(time.time() - started, 1)}
