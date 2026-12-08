@@ -63,11 +63,14 @@ SCAN_ALLOW=10.0.0.0/8,127.0.0.0/8 DATA_DIR=./data .venv/bin/uvicorn app.main:app
 ```
 
 ## Deploy
+Repo: https://github.com/orjanjenssen/PQC (standardgren `main`). VM-sti: `/opt/pqc`.
 ```bash
-cp .env.example .env && nano .env      # SCAN_ALLOW, DNS_SERVERS, PQ_USER/PQ_PASS
-docker compose up -d --build
+sudo git clone https://github.com/orjanjenssen/PQC.git /opt/pqc
+cd /opt/pqc && sudo cp .env.example .env && sudo chmod 600 .env && sudo nano .env   # SCAN_ALLOW, DNS_SERVERS, PQ_USER/PQ_PASS
+sudo docker compose up -d --build
 curl -u pq:<passord> http://localhost:8080/healthz
 ```
+Oppdatering: `cd /opt/pqc && sudo git pull --ff-only && sudo docker compose up -d --build`
 
 ## Ikke gjør
 - Ikke commit `.env`.

@@ -23,13 +23,15 @@ Proben trenger **ikke** OpenSSL 3.5 på verten; ClientHello bygges i Python.
 ### Deploy (Docker på en Linux-VM i serversonen)
 
 ```bash
-# 1. Kopier inn og pakk ut
-scp pqsjekk.zip a5278@<vm>:/opt/
-ssh a5278@<vm>
-cd /opt && sudo unzip pqsjekk.zip && cd pqsjekk
+# 1. Hent koden fra GitHub
+ssh <bruker>@<vm>
+sudo git clone https://github.com/orjanjenssen/PQC.git /opt/pqc
+#   (eller med SSH-nøkkel: sudo git clone git@github.com:orjanjenssen/PQC.git /opt/pqc)
+cd /opt/pqc
 
-# 2. Konfigurer
+# 2. Konfigurer (.env committes aldri – den ligger bare på VM-en)
 sudo cp .env.example .env
+sudo chmod 600 .env
 sudo nano .env        # SCAN_ALLOW, DNS_SERVERS, PQ_USER/PQ_PASS
 
 # 3. Bygg og start
@@ -50,23 +52,23 @@ Hvis skanneren ikke når nett fra docker-bridgen: sett `network_mode: host` i
 
 #### Oppdatering
 ```bash
-cd /opt/pqsjekk && sudo docker compose up -d --build
+cd /opt/pqc && sudo git pull --ff-only && sudo docker compose up -d --build
 ```
 
 #### Uten Docker (systemd)
 ```bash
 sudo apt install -y python3-venv
-cd /opt/pqsjekk && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cd /opt/pqc && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 sudo mkdir -p /var/lib/pqsjekk
 sudo tee /etc/systemd/system/pqsjekk.service >/dev/null <<'UNIT'
 [Unit]
 Description=PQ-sjekk
 After=network-online.target
 [Service]
-WorkingDirectory=/opt/pqsjekk
-EnvironmentFile=/opt/pqsjekk/.env
+WorkingDirectory=/opt/pqc
+EnvironmentFile=/opt/pqc/.env
 Environment=DATA_DIR=/var/lib/pqsjekk
-ExecStart=/opt/pqsjekk/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080
+ExecStart=/opt/pqc/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080
 Restart=always
 [Install]
 WantedBy=multi-user.target
