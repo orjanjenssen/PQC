@@ -250,7 +250,42 @@
     "d.cnsa.ok": "ingen avvik funnet",
     "d.ppk": "PPK (RFC 8784)",
     "d.ppk.v": "støttet – kvantesikker mot «høst nå» (forutsatt sterk, hemmelig PPK)",
-    "tag.ppk": "PPK"
+    "tag.ppk": "PPK",
+    "reg.title": "Systemregister – eier og kritikalitet",
+    "reg.sub": "Felter som skanneren ikke kan se (NSA steg 1). Lagres per vert og følger med ved nye skann. Flaggede systemer (høy/kritisk, langtidsbeskyttelse eller internetteksponert) prioriteres først i tiltaksplanen. Påvirker ikke scoren.",
+    "reg.host": "Vert",
+    "reg.product": "Produkt/modell/versjon",
+    "reg.owner": "Eier",
+    "reg.crit": "Kritikalitet",
+    "reg.lt": "Langtidsbeskyttelse",
+    "reg.net": "Internett",
+    "reg.auto": "auto",
+    "reg.save": "Lagre",
+    "reg.saved": "Lagret",
+    "reg.err": "Kunne ikke lagre",
+    "reg.notes": "Merknad",
+    "reg.csv": "Produktliste (CSV)",
+    "reg.flag": "flagget",
+    "reg.net.auto": "Auto",
+    "reg.net.yes": "Ja",
+    "reg.net.no": "Nei",
+    "mit.title": "Kan ikke utbedres nå (POA&M)",
+    "mit.reason": "Begrunnelse",
+    "mit.path": "Vei videre",
+    "mit.measures": "Kompenserende tiltak",
+    "mit.note": "Andre tiltak",
+    "mit.milestone": "Milepæl",
+    "mit.save": "Merk som unntak",
+    "mit.remove": "Fjern unntak",
+    "mit.list": "Mitigeringsplan (POA&M)",
+    "mit.empty": "Ingen tjenester er merket. Åpne en tjeneste i tabellen (03) for å registrere unntak.",
+    "mit.csv": "POA&M (CSV)",
+    "mit.text": "POA&M som tekst",
+    "mit.tag": "unntak",
+    "plan.flagged": "{n} flaggede systemer",
+    "plan.deferred": "{n} med unntak",
+    "plan.flagged1": "1 flagget system",
+    "reg.count": "{n} verter, {f} flagget"
   },
   "report": {
     "dim": {
@@ -385,6 +420,33 @@
     "cnsa_level": {
       "0": "Ikke CNSA – ",
       "1": "Kun CNSA 1.0 – "
+    },
+    "register": {
+      "yes": "ja",
+      "no": "nei",
+      "crit": {
+        "": "",
+        "low": "Lav",
+        "medium": "Middels",
+        "high": "Høy",
+        "critical": "Kritisk"
+      },
+      "path": {
+        "poam": "POA&M – venter på oppdatering/fastvare",
+        "replace": "Utskifting av maskinvare",
+        "isolate": "Isolering",
+        "accept": "Akseptert risiko (tidsbegrenset)"
+      },
+      "measure": {
+        "segment": "Segmentering (eget VLAN/VRF med ACL)",
+        "restrict_path": "Begrens trafikkvei til kjente peerer",
+        "pq_tunnel": "Transport i PQ-beskyttet tunnel (hybrid IKEv2/TLS)",
+        "short_rekey": "Kort nøkkellevetid / hyppig rekey",
+        "disable_service": "Slå av ubrukt tjeneste/protokoll",
+        "monitor": "Logging og overvåking"
+      },
+      "poam_title": "Mitigeringsplan (POA&M) – {name}",
+      "poam_empty": "Ingen tjenester er merket «kan ikke utbedres nå»."
     }
   },
   "findings": {
@@ -559,6 +621,32 @@
       "sertifikatnøkkel",
       "utløper",
       "cnsa"
+    ],
+    "inventory": [
+      "vert",
+      "ip",
+      "tjenester",
+      "produkt",
+      "eier",
+      "kritikalitet",
+      "langtidsbeskyttelse",
+      "internetteksponert",
+      "nøkkelutveksling",
+      "tilstand",
+      "cnsa",
+      "unntak",
+      "merknad"
+    ],
+    "poam": [
+      "produkt",
+      "tjeneste",
+      "berørt algoritme",
+      "kritikalitet",
+      "eier",
+      "begrunnelse",
+      "vei videre",
+      "kompenserende tiltak",
+      "milepæl"
     ]
   }
 }

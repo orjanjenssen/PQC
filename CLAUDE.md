@@ -15,7 +15,7 @@ leverandørspesifikke referanser i kode eller tekster.
 ## Arkitektur
 ```
 app/
-  main.py              FastAPI: REST-API, SQLite (/data/pqsjekk.db), bakgrunnstråder, basic auth, CSP
+  main.py              FastAPI: REST-API, SQLite (/data/pqsjekk.db: scans, assets, mitigations), bakgrunnstråder, basic auth, CSP
   scanner/
     engine.py          Mål -> tjenester (allowlist SCAN_ALLOW, portprofiler, discovery) -> prober
     tls.py             Egenbygd ClientHello (X25519MLKEM768 m.fl.), versjonsprober, sertkjede via ssl,
@@ -32,6 +32,7 @@ app/
   selfcheck.py         `python -m app.selfcheck`: verifiser probene mot ekte servere fra VM-en (respekterer policy)
   i18n.py              Språkfiler: oppdager app/locales/*.json, fallback-kjede, validerer språkkode
   locales/             nb.json (referanse), en.json – én fil per språk (ui, report, findings, itsm, csv). Se docs/sprak.md
+  register.py          Systemregister (#9: eier/kritikalitet/produkt per vert) og POA&M (#10), eksport inventory.csv/poam
   itsm.py              Sakseksport for 14 ITSM-systemer (tekst/Markdown/Jira + CSV-import), CSV-formelvern
   static/              index.html + app.css + app.js (tekster hentes fra /api/i18n/<språk>) (vanilla JS/SVG, ingen CDN – CSP: script-src 'self', ingen inline JS)
 demo/                  Demo-lab (lab.py: 11 simulerte enheter på 127.0.10.x, ekte OpenSSL 3.5 for TLS) + Dockerfile/entrypoint;
@@ -88,7 +89,7 @@ Testet i utviklingsmiljø:
    Commit og push til standardgrenen.
 2. Kjør `docker build` og fiks eventuelle feil.
 3. Test mot en offentlig hybrid-server (f.eks. www.cloudflare.com:443) og OpenSSH 10 – forvent X25519MLKEM768 / mlkem768x25519-sha256.
-4. ~~pytest-tester for parserne~~ – gjort: `tests/` (237 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
+4. ~~pytest-tester for parserne~~ – gjort: `tests/` (259 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
 5. Verifiser IKEv2-proben mot en IOS XE 26.1-ruter med `pqc mlkem768 optional`, sammenlign med `show crypto ikev2 sa detailed`.
    Testplan: `docs/testplan-ikev2-cisco.md` (T01–T20, rutere og svitsjer).
 

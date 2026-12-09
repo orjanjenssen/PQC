@@ -250,7 +250,42 @@
     "d.cnsa.ok": "no deviations found",
     "d.ppk": "PPK (RFC 8784)",
     "d.ppk.v": "supported – quantum-safe against harvest now (assuming a strong, secret PPK)",
-    "tag.ppk": "PPK"
+    "tag.ppk": "PPK",
+    "reg.title": "System register – owner and criticality",
+    "reg.sub": "Fields the scanner cannot see (NSA step 1). Stored per host and kept across new scans. Flagged systems (high/critical, long-term protection or internet-exposed) come first in the action plan. Does not affect the score.",
+    "reg.host": "Host",
+    "reg.product": "Product/model/version",
+    "reg.owner": "Owner",
+    "reg.crit": "Criticality",
+    "reg.lt": "Long-term protection",
+    "reg.net": "Internet",
+    "reg.auto": "auto",
+    "reg.save": "Save",
+    "reg.saved": "Saved",
+    "reg.err": "Could not save",
+    "reg.notes": "Notes",
+    "reg.csv": "Product list (CSV)",
+    "reg.flag": "flagged",
+    "reg.net.auto": "Auto",
+    "reg.net.yes": "Yes",
+    "reg.net.no": "No",
+    "mit.title": "Cannot be remediated now (POA&M)",
+    "mit.reason": "Reason",
+    "mit.path": "Path forward",
+    "mit.measures": "Compensating measures",
+    "mit.note": "Other measures",
+    "mit.milestone": "Milestone",
+    "mit.save": "Mark as exception",
+    "mit.remove": "Remove exception",
+    "mit.list": "Mitigation plan (POA&M)",
+    "mit.empty": "No services are marked. Open a service in the table (03) to register an exception.",
+    "mit.csv": "POA&M (CSV)",
+    "mit.text": "POA&M as text",
+    "mit.tag": "exception",
+    "plan.flagged": "{n} flagged systems",
+    "plan.deferred": "{n} with exception",
+    "plan.flagged1": "1 flagged system",
+    "reg.count": "{n} hosts, {f} flagged"
   },
   "report": {
     "dim": {
@@ -385,6 +420,33 @@
     "cnsa_level": {
       "0": "Not CNSA – ",
       "1": "CNSA 1.0 only – "
+    },
+    "register": {
+      "yes": "yes",
+      "no": "no",
+      "crit": {
+        "": "",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "critical": "Critical"
+      },
+      "path": {
+        "poam": "POA&M – awaiting update/firmware",
+        "replace": "Hardware replacement",
+        "isolate": "Isolation",
+        "accept": "Accepted risk (time-limited)"
+      },
+      "measure": {
+        "segment": "Segmentation (own VLAN/VRF with ACL)",
+        "restrict_path": "Restrict traffic path to known peers",
+        "pq_tunnel": "Carry inside a PQ-protected tunnel (hybrid IKEv2/TLS)",
+        "short_rekey": "Short key lifetime / frequent rekey",
+        "disable_service": "Disable unused service/protocol",
+        "monitor": "Logging and monitoring"
+      },
+      "poam_title": "Mitigation plan (POA&M) – {name}",
+      "poam_empty": "No services are marked «cannot be remediated now»."
     }
   },
   "findings": {
@@ -559,6 +621,32 @@
       "certificate_key",
       "expires",
       "cnsa"
+    ],
+    "inventory": [
+      "host",
+      "ip",
+      "services",
+      "product",
+      "owner",
+      "criticality",
+      "long_term_protection",
+      "internet_exposed",
+      "key_exchange",
+      "state",
+      "cnsa",
+      "exception",
+      "notes"
+    ],
+    "poam": [
+      "product",
+      "service",
+      "affected algorithm",
+      "criticality",
+      "owner",
+      "reason",
+      "path forward",
+      "compensating measures",
+      "milestone"
     ]
   }
 }

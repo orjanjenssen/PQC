@@ -176,6 +176,20 @@ PQ_SSH_TARGET=<host>:22 .venv/bin/pytest -m network -s   # + OpenSSH 10 (mlkem76
 Nettverkstestene skriver ut sertifikatutsteder. Står det en intern proxy-CA der,
 svarte en TLS-inspiserende proxy, ikke målet.
 
+### Systemregister og mitigeringsplan (POA&M)
+
+Seksjon 04 har et **systemregister** per vert med det skanneren ikke kan se: produkt/modell/versjon (forslag fra
+banner/Server-header), eier, kritikalitet, «data med langtidsbeskyttelse» og «internetteksponert» (automatisk fra
+offentlig IP hvis ikke satt). Registeret lagres i SQLite og følger verten ved nye skann. Flaggede systemer
+(høy/kritisk, langtidsbeskyttelse eller internetteksponert) sorteres først i tiltaksplanen. Scoren endres ikke.
+Eksport: «Produktliste (CSV)» (`/api/scans/{id}/inventory.csv`).
+
+En tjeneste kan merkes **«kan ikke utbedres nå»** i detaljraden (begrunnelse, vei videre: POA&M / utskifting /
+isolering / akseptert risiko, kompenserende tiltak og milepæl). Listen vises i seksjon 06 og eksporteres som
+`poam?format=csv` eller `poam?format=text&system=<saksystem>`. API: `GET /api/register`,
+`PUT/DELETE /api/register/assets/{vert}` og `/api/register/mitigations/{vert}:{port}/{tcp|udp}`. Input valideres
+(lengde, faste verdier, dato), og CSV-celler har formelvern.
+
 ### CNSA-samsvar
 
 Hver tjeneste får et eget **CNSA-merke** (2.0 / 1.0 / ikke CNSA, `*` = delvis vurdert) med avviksliste i detaljraden,

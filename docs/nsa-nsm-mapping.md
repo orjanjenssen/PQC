@@ -8,12 +8,12 @@ Dokumentet viser hva PQ-sjekk dekker i dag og hvilke issues som tetter hullene.
 
 | # | NSA-tiltak | PQ-sjekk i dag | Gap / issue |
 |---|---|---|---|
-| 1 | **Inventar** over hvor kryptografi brukes (TLS, IPsec, SSH, PKI, kodesignering, Wi-Fi, identitet). Registrer algoritmer, flagg kritiske/eksponerte systemer, lag produktliste med eiere | Aktiv skanning av TLS, SMTP, SSH, IKEv2, DNSSEC/DKIM. Kryptoinventar (seksjon 04), CSV/JSON | Gruppe for TLS 1.2-servere manglet: #1 (rettet). Eier, produkt og kritikalitet: #9. Kodesignering, Wi-Fi og identitet ses ikke fra nettet (seksjon 07) |
+| 1 | **Inventar** over hvor kryptografi brukes (TLS, IPsec, SSH, PKI, kodesignering, Wi-Fi, identitet). Registrer algoritmer, flagg kritiske/eksponerte systemer, lag produktliste med eiere | Aktiv skanning av TLS, SMTP, SSH, IKEv2, DNSSEC/DKIM. Kryptoinventar (seksjon 04), CSV/JSON. Systemregister per vert (produkt, eier, kritikalitet, langtidsbeskyttelse, internetteksponert) og produktliste `inventory.csv` (#9) | Gruppe for TLS 1.2-servere manglet: #1 (rettet). Kodesignering, Wi-Fi og identitet ses ikke fra nettet (seksjon 07) |
 | 2 | **TLS 1.3** med godkjente profiler. PQC/hybrid der det finnes (RFC 10024), ellers sterkeste klassiske. Fjern svake kurver og DH-grupper (f.eks. IKE-gr. 22–24) | Hybrid-probe (X25519MLKEM768 m.fl.), versjonsprober SSLv3–TLS 1.3, funn F1/F7/F9 | Hvilke grupper serveren *godtar*: #8. IKE-gr. 22–24: #5. CNSA-profil: #7 |
 | 3 | **PQC-CA-er og tillitsankre.** Røtter på RSA-3072 eller P-384 | Sertifikatkjede leses; RSA < 2048 og selvsignert flagges; ML-DSA gjenkjennes | RSA < 3072 / ikke-P-384 som CNSA-avvik: #7 |
 | 4 | **Bytt sertifikater, PKI og kodesignering** | Sertifikatnøkkel, hash, levetid og utløp per tjeneste | Kodesignering er utenfor nettskanning (seksjon 07) |
 | 5 | **Oppdater programvare og fastvare** for PQC; konfigurer til godkjent profil og ikke behold ikke-PQC-standarder | Funn med Cisco-CLI; leverandørgjenkjenning; tiltaksplan 30/90/365 | Krav om «required» i stedet for «optional»: står i 365-dagersplanen. CNSA-profil: #7 |
-| 6 | **Ikke-oppgraderbare systemer:** mitigeringsplan (POA&M), isolering, live deteksjon av svak krypto | – | POA&M: #10. Live trafikk: #11 (diskusjon) |
+| 6 | **Ikke-oppgraderbare systemer:** mitigeringsplan (POA&M), isolering, live deteksjon av svak krypto | Tjenester merkes «kan ikke utbedres nå» med begrunnelse, vei videre, kompenserende tiltak og milepæl; POA&M som CSV og tekst i valgt saksystemformat (#10) | Live trafikk: #11 (diskusjon) |
 
 ### CNSA 2.0 og CNSA 1.0 (vedlegg i advisoryen)
 
