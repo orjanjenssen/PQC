@@ -412,6 +412,11 @@ function applyChrome() {
   document.documentElement.lang = META.html_lang || LANG();
   document.title = t("title");
   $$("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  const demo = !!CFG?.demo;
+  let bar = $("#demobar");
+  if (demo && !bar) { bar = document.createElement("div"); bar.id = "demobar"; bar.className = "demobar"; document.body.prepend(bar); }
+  if (bar) { bar.hidden = !demo; bar.textContent = t("demo.banner"); }
+  const beta = $(".brand .beta"); if (beta) beta.textContent = demo ? t("demo.tag") : "ON-PREM";
 }
 function openSettings() {
   const dlg = $("#settings");

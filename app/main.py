@@ -243,6 +243,7 @@ def config():
             "profiles": {k: sorted(v) for k, v in engine.PROFILES.items()},
             "default_profiles": list(engine.DEFAULT_PROFILES), "langs": i18n.available(),
             "languages": [i18n.meta(c) for c in i18n.available()],
+            "demo": os.environ.get("DEMO", "") == "1",
             "default_lang": DEFAULT_LANG, "itsm": itsm.systems(), "default_itsm": DEFAULT_ITSM}
 
 

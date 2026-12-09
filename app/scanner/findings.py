@@ -65,7 +65,8 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
         ("OpenSSH (sshd_config)", "HostKeyAlgorithms ssh-ed25519,ecdsa-sha2-nistp384,rsa-sha2-512,rsa-sha2-256"),
     ]),
     "ike_weak": ("vuln", "high", 30, [
-        ("Cisco IOS XE", "crypto ikev2 proposal PQ-PROP\n encryption aes-gcm-256\n prf sha384\n group 20 19"),
+        ("Cisco IOS XE", "crypto ikev2 proposal PQ-PROP\n encryption aes-gcm-256\n prf sha384\n group 20 19\n!\n! Kontroller at ingen forslag har gruppe 1/2/5/22/23/24:\n! show crypto ikev2 proposal"),
+        ("Cisco ASA", "crypto ikev2 policy 10\n encryption aes-gcm-256\n prf sha384\n group 20 19"),
         ("Junos", "set security ike proposal P1 dh-group group20\nset security ike proposal P1 encryption-algorithm aes-256-gcm"),
         ("FortiOS", "config vpn ipsec phase1-interface\n edit <name>\n  set dhgrp 20 19\n next\nend"),
         ("strongSwan (swanctl.conf)", "proposals = aes256gcm16-prfsha384-ecp384"),

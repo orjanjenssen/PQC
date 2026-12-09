@@ -225,7 +225,9 @@
     "set.save": "Save",
     "set.cancel": "Cancel",
     "set.reset": "Reset",
-    "set.local": "Stored in this browser. The server default is set with DEFAULT_LANG and DEFAULT_ITSM in .env."
+    "set.local": "Stored in this browser. The server default is set with DEFAULT_LANG and DEFAULT_ITSM in .env.",
+    "demo.banner": "DEMO – all devices are simulated inside this container. No real network is scanned.",
+    "demo.tag": "DEMO"
   },
   "report": {
     "dim": {
@@ -395,9 +397,9 @@
       "fix": "Allow rsa-sha2-512/256, ECDSA or Ed25519."
     },
     "ike_weak": {
-      "title": "IKEv2 accepts weak DH groups (1/2/5) or 3DES/SHA-1",
-      "detail": "The responder accepted a proposal with a weak group.",
-      "fix": "Restrict IKEv2 proposals to groups 19/20/21 and AES-GCM."
+      "title": "IKEv2 accepts deprecated DH groups (1/2/5/22/23/24) or 3DES/SHA-1",
+      "detail": "The responder accepted a proposal with a deprecated group. Groups 1, 2 and 5 are too weak, and the RFC 5114 groups 22–24 should be removed according to NSA PP-26-4956 (step 2).",
+      "fix": "Restrict IKEv2 proposals to groups 19/20/21 (plus ML-KEM as an additional key exchange where supported) and AES-GCM. Remove groups 1, 2, 5, 22, 23 and 24 from all proposals and policies."
     },
     "dkim_1024": {
       "title": "1024-bit DKIM key",

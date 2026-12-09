@@ -6,11 +6,15 @@ nøkkelutvekslingen) hvis det lar seg gjøre.
 """
 from __future__ import annotations
 
+import logging
 import socket
 import struct
 
 from . import vendors
 from .util import connect, recv_exact, recv_line
+
+# paramiko logger avviste vertsnøkkeltyper som tracebacks; feilen lagres allerede i resultatets «errors».
+logging.getLogger("paramiko").setLevel(logging.CRITICAL)
 
 PQ_KEX = {
     "mlkem768x25519-sha256": "hybrid",

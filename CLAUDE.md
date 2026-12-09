@@ -25,11 +25,14 @@ app/
     scoring.py         5 dimensjoner (vekter 21/40/13/13/13), matrise, inventar, 30/90/365-plan (nb/en)
     findings.py        Funn: tekster nb/en + konfigurasjonseksempler for flere plattformer
     vendors.py         Leverandørnøytral gjenkjenning (banner, Server-header, sertifikat)
-    util.py            Socket-hjelpere, SMTP STARTTLS
+    util.py            Socket-hjelpere, STARTTLS (SMTP, IMAP, POP3, FTP, LDAP, XMPP, PostgreSQL, MySQL, RDP)
+  selfcheck.py         `python -m app.selfcheck`: verifiser probene mot ekte servere fra VM-en (respekterer policy)
   i18n.py              Språkfiler: oppdager app/locales/*.json, fallback-kjede, validerer språkkode
   locales/             nb.json (referanse), en.json – én fil per språk (ui, report, findings, itsm, csv). Se docs/sprak.md
   itsm.py              Sakseksport for 14 ITSM-systemer (tekst/Markdown/Jira + CSV-import), CSV-formelvern
   static/              index.html + app.css + app.js (tekster hentes fra /api/i18n/<språk>) (vanilla JS/SVG, ingen CDN – CSP: script-src 'self', ingen inline JS)
+demo/                  Demo-lab (lab.py: 11 simulerte enheter på 127.0.10.x, ekte OpenSSL 3.5 for TLS) + Dockerfile/entrypoint;
+                       startes med docker-compose.demo.yml (port 8081, eget volum, SCAN_ALLOW=127.0.10.0/24, DEMO-banner)
 tests/                 pytest: parsere + prober mot lokale stub-servere; test_network.py kun med -m network
 Dockerfile, docker-compose.yml, .env.example, requirements.txt, requirements-dev.txt, pytest.ini, README.md
 ```
@@ -39,6 +42,8 @@ Dockerfile, docker-compose.yml, .env.example, requirements.txt, requirements-dev
   ServerHello/HRR; valgt `key_share`-gruppe avgjør hybrid/klassisk.
 - ML-KEM-768 encapsulation key genereres med gyldige koeffisienter (< q) så servere som gjør
   FIPS 203-modulus-sjekk ikke avviser.
+- IKEv2 svak-probe: gruppe 1/2/5 og RFC 5114-gruppe 22–24 (`ike.WEAK_GROUPS`). For 22–24 sendes ekte g^x mod p
+  (parametre fra OpenSSL dh_rfc5114, kontrollert matematisk) så respondere med RFC 6989-sjekk ikke avviser.
 - IKEv2 ML-KEM transform-ID-er: 35/36/37 = ML-KEM-512/768/1024 (draft-ietf-ipsecme-ikev2-mlkem), transform-type 6 = ADDKE1.
 - Score: 0–100, 100 = høyest risiko. Bånd: Lav 0–24, Middels 25–49, Forhøyet 50–69, Høy 70–100.
 - All HTML fra serverdata escapes med `esc()` i app.js. Behold det. Tekster i i18n.js er statiske og kan inneholde HTML;
@@ -63,9 +68,13 @@ Testet i utviklingsmiljø:
   så svaret kom fra gatewayens TLS-stakk, ikke Cloudflare. Det bekrefter at ClientHello/ServerHello-parsing
   fungerer mot en ekte hybrid-stakk, men må gjentas fra VM-en (`pytest -m network`).
 
+- Produksjonsimaget (python:3.13-slim / Debian trixie) har OpenSSL 3.5.9.
+- Demo-lab i container: 19 tjenester, score 50, hybrid via ekte OpenSSL 3.5, IKEv2 gr. 24-funn, ingen konsollfeil.
+
 **Ikke testet:**
 - Direkte mot Cloudflare/OpenSSL 3.5+ uten mellomliggende TLS-proxy, og ekte IOS XE 26.1 med `pqc mlkem768`.
-- SSH mot OpenSSH 10 (mlkem768x25519-sha256).
+- SSH mot ekte OpenSSH 10 (mlkem768x25519-sha256): Debian-/Ubuntu-arkivene var blokkert i utviklingsmiljøet.
+  Kjør `python -m app.selfcheck --ssh <host>` fra VM-en (issue #6).
 - SMTP STARTTLS mot ekte e-postserver, DNSSEC/DKIM mot ekte soner.
 
 ## Neste steg (forslag)
@@ -74,7 +83,7 @@ Testet i utviklingsmiljø:
    Commit og push til standardgrenen.
 2. Kjør `docker build` og fiks eventuelle feil.
 3. Test mot en offentlig hybrid-server (f.eks. www.cloudflare.com:443) og OpenSSH 10 – forvent X25519MLKEM768 / mlkem768x25519-sha256.
-4. ~~pytest-tester for parserne~~ – gjort: `tests/` (181 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
+4. ~~pytest-tester for parserne~~ – gjort: `tests/` (192 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
 5. Verifiser IKEv2-proben mot en IOS XE 26.1-ruter med `pqc mlkem768 optional`, sammenlign med `show crypto ikev2 sa detailed`.
    Testplan: `docs/testplan-ikev2-cisco.md` (T01–T20, rutere og svitsjer).
 

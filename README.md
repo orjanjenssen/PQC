@@ -16,7 +16,7 @@ tiltaksplan for 30/90/365 dager. Kjører kun internt; ingen data forlater server
 | STARTTLS: SMTP 25/587, IMAP 143, POP3 110, FTP 21, LDAP 389, XMPP 5222, PostgreSQL 5432, MySQL 3306, RDP 3389 | Protokollens egen oppgradering til TLS, deretter samme TLS-prober | Samme |
 | IoT/OT, VoIP, administrasjon, databaser (TLS-porter) | Profiler: `iot` (MQTTS 8883, AMQPS 5671, OPC UA 4843 …), `voip` (SIP-TLS 5061), `mgmt` (NETCONF 830, Kubernetes 6443, gNMI 9339 …), `db`, `ldap`, `remote`, `file`, `dns` (DoT 853) | Samme |
 | SSH | Leser serverens KEXINIT + vertsnøkler (paramiko, ingen innlogging) | `mlkem768x25519-sha256`, `mlkem768nistp256`, `mlkem1024nistp384`, `sntrup761x25519` |
-| IKEv2 UDP/500 | IKE_SA_INIT med ADDKE1 = ML-KEM-768/1024 (RFC 9370) + klassisk fallback; COOKIE og INVALID_KE håndteres; egen probe for DH-gr. 1/2/5 | Responderen velger forslaget med ML-KEM |
+| IKEv2 UDP/500 | IKE_SA_INIT med ADDKE1 = ML-KEM-768/1024 (RFC 9370) + klassisk fallback; COOKIE og INVALID_KE håndteres; egen probe for utdaterte DH-grupper 1/2/5 og RFC 5114-gruppene 22/23/24 (NSA PP-26-4956) | Responderen velger forslaget med ML-KEM |
 | DNS | DNSSEC-algoritmer, DKIM-nøkkelstørrelse (vanlige selektorer) | – |
 
 Proben trenger **ikke** OpenSSL 3.5 på verten; ClientHello bygges i Python.
@@ -109,6 +109,37 @@ legitimasjon og snakker ikke med ITSM-API-er. CSV-celler som starter med `= + - 
 API: `/api/docs` (OpenAPI). `POST /api/scans`, `GET /api/scans/{id}?lang=nb|en`,
 `/api/scans/{id}/services.csv?lang=`, `/api/scans/{id}/ticket?system=…&format=text|csv&lang=…`,
 `/api/itsm`, `/export.json`. `/footprints.txt` er beholdt som alias for `ticket?system=footprints`.
+
+### Demo (simulert nettverk)
+
+For visning og opplæring uten å skanne ekte utstyr. Kjører i en egen container ved siden av produksjon:
+
+```bash
+cd /opt/pqc && sudo docker compose -f docker-compose.demo.yml up -d --build
+```
+
+Åpne `http://<vm>:8081` (bruker `demo`, passord `demo`; endre med `DEMO_PASS=... ` foran kommandoen).
+Containeren starter 11 simulerte enheter på `127.0.10.11–21` (VPN-hub med ML-KEM i IKEv2, avdelingsruter
+som godtar DH-gruppe 24, brannmur med TLS 1.0, svitsj med RSA-1024-vertsnøkkel, hybrid webportal, OpenSSH 10,
+e-post med STARTTLS, PostgreSQL, MQTTS, LDAPS) og legger inn en ferdig skann. TLS-tjenestene bruker
+containerens ekte OpenSSL 3.5, så hybrid-resultatene er ekte X25519MLKEM768-forhandlinger.
+
+- Merket med et gult DEMO-banner. Egen port (8081), eget volum (`pqdemo`), eget image.
+- Kan bare skanne `127.0.10.0/24` inne i egen container – ingen trafikk går ut.
+- Fjern: `sudo docker compose -f docker-compose.demo.yml down -v`
+
+### Selvtest mot ekte servere (fra VM-en)
+
+Bekrefter at probene virker mot ekte stakker, uten pytest, inne i produksjonscontaineren:
+
+```bash
+sudo docker compose exec pqsjekk python -m app.selfcheck
+sudo docker compose exec pqsjekk python -m app.selfcheck --ssh <host-med-openssh-10>:22
+```
+
+Forventet: `X25519MLKEM768` fra www.cloudflare.com og `mlkem768x25519-sha256` fra OpenSSH 10.
+Skannepolicyen gjelder også selvtesten; i privat modus må `cloudflare.com` stå i `SCAN_ALLOW_DOMAINS`
+(kan fjernes igjen etterpå). Se på «utstedt av»: står det en intern proxy-CA, svarte proxyen og ikke målet.
 
 ### Tester
 

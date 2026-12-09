@@ -225,7 +225,9 @@
     "set.save": "Lagre",
     "set.cancel": "Avbryt",
     "set.reset": "Tilbakestill",
-    "set.local": "Lagres i denne nettleseren. Serverens standard settes med DEFAULT_LANG og DEFAULT_ITSM i .env."
+    "set.local": "Lagres i denne nettleseren. Serverens standard settes med DEFAULT_LANG og DEFAULT_ITSM i .env.",
+    "demo.banner": "DEMO – alle enheter er simulert inne i denne containeren. Ingen ekte nett skannes.",
+    "demo.tag": "DEMO"
   },
   "report": {
     "dim": {
@@ -395,9 +397,9 @@
       "fix": "Tillat rsa-sha2-512/256, ECDSA eller Ed25519."
     },
     "ike_weak": {
-      "title": "IKEv2 godtar svake DH-grupper (1/2/5) eller 3DES/SHA-1",
-      "detail": "Responderen aksepterte et forslag med svak gruppe.",
-      "fix": "Begrens IKEv2-forslag til gruppe 19/20/21 og AES-GCM."
+      "title": "IKEv2 godtar utdaterte DH-grupper (1/2/5/22/23/24) eller 3DES/SHA-1",
+      "detail": "Responderen aksepterte et forslag med en utdatert gruppe. Gruppe 1, 2 og 5 er for svake, og RFC 5114-gruppene 22–24 skal fjernes ifølge NSA PP-26-4956 (steg 2).",
+      "fix": "Begrens IKEv2-forslag til gruppe 19/20/21 (og ML-KEM som ekstra nøkkelutveksling der det støttes) og AES-GCM. Fjern gruppe 1, 2, 5, 22, 23 og 24 fra alle forslag og policyer."
     },
     "dkim_1024": {
       "title": "DKIM-nøkkel på 1024 bit",
