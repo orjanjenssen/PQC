@@ -253,10 +253,14 @@ def tls12_kex_label(info: dict) -> str:
 
 
 # ------------------------------------------------------------ prober
-def _open(host, port, timeout, starttls):
+def _open(host, port, timeout, starttls, name=None):
     s = connect(host, port, timeout)
     if starttls:
-        STARTTLS[starttls](s)
+        try:
+            STARTTLS[starttls](s, name or host)
+        except Exception:
+            s.close()
+            raise
     return s
 
 
@@ -264,7 +268,7 @@ def probe_hybrid(host, port, sni, timeout=6.0, starttls=None) -> dict:
     """Tilby PQ-grupper først. Returnerer valgt gruppe og klassifisering."""
     groups = [0x11EC, 0x11ED, 0x11EB, 0x0202, 0x0201, 0x001D, 0x0017, 0x0018, 0x0019]
     shares = [(0x11EC, mlkem768_encaps_key() + x25519_pub())]
-    s = _open(host, port, timeout, starttls)
+    s = _open(host, port, timeout, starttls, sni)
     try:
         s.sendall(build_client_hello(sni, groups=groups, key_shares=shares))
         msgs = read_handshake(s)
@@ -278,7 +282,7 @@ def probe_hybrid(host, port, sni, timeout=6.0, starttls=None) -> dict:
 
 def probe_classical13(host, port, sni, timeout=6.0, starttls=None) -> dict:
     """TLS 1.3 med bare klassiske grupper (x25519/P-256 key_share)."""
-    s = _open(host, port, timeout, starttls)
+    s = _open(host, port, timeout, starttls, sni)
     try:
         s.sendall(build_client_hello(sni, groups=[0x001D, 0x0017, 0x0018],
                                      key_shares=[(0x001D, x25519_pub()), (0x0017, p256_pub())]))
@@ -291,7 +295,7 @@ def probe_classical13(host, port, sni, timeout=6.0, starttls=None) -> dict:
 
 def probe_version(host, port, sni, version, timeout=6.0, starttls=None) -> dict | None:
     """Prøv én eldre protokollversjon. Returnerer ServerHello-info eller None."""
-    s = _open(host, port, timeout, starttls)
+    s = _open(host, port, timeout, starttls, sni)
     try:
         s.sendall(build_client_hello(sni, version=version))
         msgs = read_handshake(s, want_until=(12,))
@@ -373,7 +377,7 @@ def fetch_chain(host, port, sni, timeout=6.0, starttls=None, http=True) -> dict:
         ctx.minimum_version = ssl.TLSVersion.TLSv1
     except (ssl.SSLError, ValueError):
         pass
-    s = _open(host, port, timeout, starttls)
+    s = _open(host, port, timeout, starttls, sni)
     out = {}
     try:
         ss = ctx.wrap_socket(s, server_hostname=(sni if sni and not is_ip(sni) else None))

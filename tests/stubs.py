@@ -91,7 +91,7 @@ class SSLServer:
     chiffer og kurver. Svarer på HTTP-forespørsel med en Server-header.
     """
 
-    def __init__(self, configure=None, key_type="rsa"):
+    def __init__(self, configure=None, key_type="rsa", preamble=None):
         import datetime
         import os
         import ssl
@@ -115,6 +115,7 @@ class SSLServer:
         with open(kp, "wb") as f:
             f.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                       serialization.NoEncryption()))
+        self.preamble = preamble
         self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         self.ctx.load_cert_chain(cp, kp)
         if configure:
@@ -131,6 +132,8 @@ class SSLServer:
     def _one(self, conn):
         try:
             conn.settimeout(3)
+            if self.preamble:
+                self.preamble(conn)
             s = self.ctx.wrap_socket(conn, server_side=True)
             if s.recv(4096):
                 s.sendall(b"HTTP/1.1 200 OK\r\nServer: pq-test\r\nContent-Length: 0\r\n\r\n")

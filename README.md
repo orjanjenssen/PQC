@@ -13,7 +13,8 @@ tiltaksplan for 30/90/365 dager. Kjører kun internt; ingen data forlater server
 | Kanal | Probe | PQ-kriterium |
 |---|---|---|
 | Web / admin / LDAPS / IMAPS (TLS) | Egenbygd ClientHello med X25519MLKEM768-key_share + versjonsprober SSLv3–TLS 1.3 + sertifikatkjede | Serveren velger `X25519MLKEM768`, `SecP256r1MLKEM768` eller `SecP384r1MLKEM1024` |
-| SMTP 25/587 | STARTTLS, deretter samme TLS-prober | Samme |
+| STARTTLS: SMTP 25/587, IMAP 143, POP3 110, FTP 21, LDAP 389, XMPP 5222, PostgreSQL 5432, MySQL 3306, RDP 3389 | Protokollens egen oppgradering til TLS, deretter samme TLS-prober | Samme |
+| IoT/OT, VoIP, administrasjon, databaser (TLS-porter) | Profiler: `iot` (MQTTS 8883, AMQPS 5671, OPC UA 4843 …), `voip` (SIP-TLS 5061), `mgmt` (NETCONF 830, Kubernetes 6443, gNMI 9339 …), `db`, `ldap`, `remote`, `file`, `dns` (DoT 853) | Samme |
 | SSH | Leser serverens KEXINIT + vertsnøkler (paramiko, ingen innlogging) | `mlkem768x25519-sha256`, `mlkem768nistp256`, `mlkem1024nistp384`, `sntrup761x25519` |
 | IKEv2 UDP/500 | IKE_SA_INIT med ADDKE1 = ML-KEM-768/1024 (RFC 9370) + klassisk fallback; COOKIE og INVALID_KE håndteres; egen probe for DH-gr. 1/2/5 | Responderen velger forslaget med ML-KEM |
 | DNS | DNSSEC-algoritmer, DKIM-nøkkelstørrelse (vanlige selektorer) | – |
@@ -44,8 +45,8 @@ curl -u pq:<passord> http://localhost:8080/healthz
 
 Åpne `http://<vm>:8080`. Legg den gjerne bak eksisterende reverse proxy/TLS.
 
-**Brannmur:** VM-en må nå målene på TCP 22/25/443/465/587/636/993/995/3269/4443/8443/9443
-og UDP 500. Klientene trenger bare TCP 8080 inn.
+**Brannmur:** VM-en må nå målene på portene i de valgte profilene (standard: TCP 22/25/443/465/587/993/995/4443/8443/9443
+og UDP 500; flere med `iot`, `db`, `mgmt` osv. – se `PROFILES` i `app/scanner/engine.py`). Klientene trenger bare TCP 8080 inn.
 
 Hvis skanneren ikke når nett fra docker-bridgen: sett `network_mode: host` i
 `docker-compose.yml` og fjern `ports`.
@@ -78,15 +79,36 @@ sudo systemctl daemon-reload && sudo systemctl enable --now pqsjekk
 
 ### Bruk
 
-Ett mål per linje: `kystverket.local`, `10.20.30.0/27`, `sw-core01`, `host:22`,
+Ett mål per linje: `example.com`, `10.20.30.0/27`, `sw-core01`, `host:22`,
 `https://portal.intern:8443`, `ssh://host:2222`, `ike://vpn-hub:500`.
 Domener med «Oppdag underdomener og MX» slås opp mot ordliste + MX via intern DNS.
 
-Eksport: CSV, JSON, utskrift/PDF og **Kopier som Footprints-sak** (hovedsak +
-deloppgave per funn med frist og Cisco-eksempel).
+Eksport: CSV, JSON, utskrift/PDF og **sak til valgt ITSM-system** (hovedsak + deloppgave per funn
+med prioritet, frist og konfigurasjonseksempler), enten som tekst til utklippstavlen eller CSV for masseimport.
 
-API: `/api/docs` (OpenAPI). `POST /api/scans`, `GET /api/scans/{id}`,
-`/api/scans/{id}/services.csv`, `/footprints.txt`, `/export.json`.
+**Innstillinger** (lenke øverst til høyre, lagres i nettleseren): språk, saksystem og
+standard skanneprofiler. Serverens standard settes med `DEFAULT_LANG` og `DEFAULT_ITSM` i `.env`.
+
+**Språk:** én fil per språk i `app/locales/` (i dag `nb.json` og `en.json`). Et nytt språk (svensk, dansk, …)
+legges til ved å kopiere en fil og oversette den. Delvis oversatte språk fungerer, fordi tekster som mangler,
+hentes fra fallback-språket. Se [docs/sprak.md](docs/sprak.md).
+
+| Saksystem (`system=`) | Tekstformat | CSV-import |
+|---|---|---|
+| `generic`, `footprints`, `topdesk`, `ivanti`, `freshservice`, `zendesk`, `otrs` | Ren tekst | Generisk (ref/parent/title/description/priority …) |
+| `markdown`, `azure_devops`, `github`, `gitlab` | Markdown | Generisk |
+| `jira` | Jira-wikimarkup | `Issue Id`/`Parent Id`, `Issue Type` Task/Sub-task, Priority Highest–Low |
+| `servicenow` | Ren tekst | `short_description`, `description`, `impact`/`urgency` 1–3, `parent` |
+| `bmc_helix` (Helix ITSM / Remedy) | Ren tekst | `Summary`, `Notes`, Impact «1-Extensive/Widespread»…, Urgency «1-Critical»… |
+
+Prioritet: aktuell sårbarhet (høy) = 1, øvrige sårbarheter og høy overgangsrisiko = 2, annen
+overgangsrisiko = 3, info = 4. Feltene kobles i importveiviseren til systemet; verktøyet lagrer ingen
+legitimasjon og snakker ikke med ITSM-API-er. CSV-celler som starter med `= + - @` prefikses med `'`
+(vern mot formel-injeksjon fra bannere/DNS-navn).
+
+API: `/api/docs` (OpenAPI). `POST /api/scans`, `GET /api/scans/{id}?lang=nb|en`,
+`/api/scans/{id}/services.csv?lang=`, `/api/scans/{id}/ticket?system=…&format=text|csv&lang=…`,
+`/api/itsm`, `/export.json`. `/footprints.txt` er beholdt som alias for `ticket?system=footprints`.
 
 ### Tester
 
@@ -107,20 +129,24 @@ svarte en TLS-inspiserende proxy, ikke målet.
 | Dimensjon | Vekt |
 |---|---|
 | Dagens kryptohygiene | 21 % |
-| Høst nå, dekrypter senere (vektet: VPN > SSH > admin/LDAPS > e-post > web) | 40 % |
+| Høst nå, dekrypter senere (vektet: VPN > database > SSH/fjerntilgang > admin/katalog/IoT > VoIP/e-post > fil > DNS/web) | 40 % |
 | Tillitsankre (PKI) | 13 % |
 | Kryptosmidighet | 13 % |
 | Leverandør og tredjepart | 13 % |
 
 ### Sikkerhet
 
-- `SCAN_ALLOW` begrenser hvilke IP-er som kan skannes (standard: RFC 1918 + loopback).
+- **Skannepolicy** (`.env`):
+  - `SCAN_ALLOW`: nett som alltid kan skannes (standard RFC 1918).
+  - `SCAN_ALLOW_DOMAINS`: offentlige domener (med underdomener) som kan skannes, f.eks. egne nettsider.
+  - `SCAN_MODE=private` (standard) eller `public`. Offentlig modus tillater alle offentlige adresser og krever innlogging.
+  - Loopback, link-local og sky-metadata (169.254.169.254), CGNAT, multicast og private nett avvises alltid hvis de ikke står i `SCAN_ALLOW`. Navn løses én gang, og probene går mot IP-en (vern mot DNS-rebinding).
 - Basic auth via `PQ_USER`/`PQ_PASS`; CSP og nosniff-headere; containeren kjører som ikke-root.
 - Ingen innlogging, ingen exploits. IKEv2-proben etterlater en halvåpen SA som responderen rydder bort.
 
 ### Begrensninger
 
-- IKEv1, Check Point-communities, RADIUS/TACACS+, MACsec og klientsiden kan ikke sees
+- IKEv1 og leverandørspesifikke VPN-tunneler, WireGuard, RADIUS/TACACS+, MACsec og klientsiden kan ikke sees
   fra nettet – de listes i rapportens seksjon 07.
 - IKEv2-ML-KEM-ID-ene (35/36/37) følger draft-ietf-ipsecme-ikev2-mlkem og er testet mot en
   simulert responder, ikke mot fysisk IOS XE 26.1. Verifiser første gang med

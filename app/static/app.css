@@ -175,3 +175,11 @@ ul.unv li .how{color:var(--tx2);font-size:13px;margin-left:auto;text-align:right
   .finding .body,.muted,.dims .sm{color:#333}
   details.finding{break-inside:avoid}section.rs{break-inside:avoid-page}
 }
+/* innstillinger */
+dialog.settings{background:var(--bg2,#0f141d);color:var(--tx);border:1px solid var(--line2);border-radius:14px;padding:22px 24px;max-width:560px;width:92vw}
+dialog.settings::backdrop{background:#000a}
+.setform{display:flex;flex-direction:column;gap:10px}.setform h2{margin:0 0 6px}
+.setform>label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--tx2)}
+.setform .row{display:flex;flex-wrap:wrap;gap:6px}
+select.inp{font-family:var(--sans)}
+.cli code{font:inherit;background:none;padding:0}

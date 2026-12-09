@@ -25,7 +25,7 @@ Dokumentet viser hva PQ-sjekk dekker i dag og hvilke issues som tetter hullene.
 | Symmetrisk | AES-256 | AES-256 |
 
 Merk: `X25519MLKEM768` (det Cloudflare, nettlesere og IOS XE `pqc mlkem768` bruker) er hybrid PQ,
-men **ikke** CNSA 2.0, som krever ML-KEM-1024. Kystverket er ikke et amerikansk NSS-system, så CNSA
+men **ikke** CNSA 2.0, som krever ML-KEM-1024. Verktøyet brukes også utenfor amerikanske NSS-systemer, så CNSA
 vises som et eget samsvarsmerke og påvirker ikke risikoscoren (#7).
 
 ## NSM

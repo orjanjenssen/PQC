@@ -9,6 +9,7 @@ from __future__ import annotations
 import socket
 import struct
 
+from . import vendors
 from .util import connect, recv_exact, recv_line
 
 PQ_KEX = {
@@ -112,9 +113,8 @@ def scan_ssh(host: str, port: int, timeout: float = 6.0, hostkeys: bool = True) 
     mac = set(k["mac_c2s"]) | set(k["mac_s2c"])
     r["weak_mac"] = sorted(a for a in mac if a.startswith(WEAK_MAC))
     r["weak_hostkey"] = [WEAK_HOSTKEY[a] for a in k["hostkey"] if a in WEAK_HOSTKEY]
-    b = k["banner"].lower()
-    r["vendor"] = ("Cisco" if "cisco" in b else "Check Point" if "checkpoint" in b else
-                   "OpenSSH" if "openssh" in b else "Dropbear" if "dropbear" in b else None)
+    v = vendors.detect(k["banner"])
+    r["vendor"] = v[0] if v else vendors.own_stack(k["banner"])
     if hostkeys:
         r["hostkeys"] = hostkey_details(host, port, timeout)
     return r

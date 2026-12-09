@@ -1,0 +1,111 @@
+"""Funn: metadata, tekster (nb/en) og konfigurasjonseksempler for flere plattformer.
+
+Eksemplene er utgangspunkt som må tilpasses. Ingen leverandør er foretrukket; rekkefølgen
+i listen er bare hvor vanlig plattformen er.
+"""
+from __future__ import annotations
+
+from .. import i18n
+
+NGINX_GROUPS = "ssl_ecdh_curve X25519MLKEM768:X25519:secp384r1;   # OpenSSL 3.5+"
+APACHE_GROUPS = "SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:secp384r1   # OpenSSL 3.5+"
+
+# nøkkel: (type, alvorlighet, plan-bøtte i dager, [(plattform, eksempel)])
+META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
+    "sslv3": ("vuln", "high", 30, [
+        ("nginx", "ssl_protocols TLSv1.2 TLSv1.3;"),
+        ("Apache httpd", "SSLProtocol -all +TLSv1.2 +TLSv1.3"),
+    ]),
+    "legacy_tls": ("vuln", "high", 30, [
+        ("Cisco IOS / IOS XE", "ip http tls-version TLSv1.2"),
+        ("Cisco ASA", "ssl server-version tlsv1.2"),
+        ("FortiOS", "config system global\n set admin-https-ssl-versions tlsv1-2 tlsv1-3\nend"),
+        ("nginx", "ssl_protocols TLSv1.2 TLSv1.3;"),
+        ("Apache httpd", "SSLProtocol -all +TLSv1.2 +TLSv1.3"),
+        ("Windows / IIS (PowerShell)",
+         "foreach ($v in 'TLS 1.0','TLS 1.1') {\n  $k = \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\SCHANNEL\\Protocols\\$v\\Server\"\n"
+         "  New-Item $k -Force | Out-Null\n  New-ItemProperty $k -Name Enabled -Value 0 -PropertyType DWord -Force | Out-Null\n}"),
+    ]),
+    "weak_cipher": ("vuln", "high", 30, [
+        ("Cisco IOS / IOS XE", "ip http secure-ciphersuite ecdhe-rsa-aes-gcm-sha2 ecdhe-ecdsa-aes-gcm-sha2"),
+        ("nginx", "ssl_ciphers HIGH:!aNULL:!3DES:!RC4;"),
+        ("Apache httpd", "SSLCipherSuite HIGH:!aNULL:!3DES:!RC4"),
+    ]),
+    "rsa_kx": ("vuln", "medium", 30, [
+        ("nginx", "ssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;"),
+        ("Apache httpd", "SSLCipherSuite ECDHE+AESGCM:ECDHE+CHACHA20"),
+    ]),
+    "weak_rsa": ("vuln", "high", 30, [
+        ("Cisco IOS / IOS XE", "crypto key generate rsa general-keys label SSH-KEY modulus 4096\nip ssh rsa keypair-name SSH-KEY\nip ssh version 2"),
+        ("OpenSSL (key + CSR)", "openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes \\\n  -keyout server.key -out server.csr"),
+        ("OpenSSH (host key)", "ssh-keygen -t ecdsa -b 384 -f /etc/ssh/ssh_host_ecdsa_key"),
+    ]),
+    "sha1_cert": ("vuln", "medium", 30, [
+        ("OpenSSL (CSR)", "openssl req -new -sha384 -key server.key -out server.csr"),
+    ]),
+    "expired": ("vuln", "medium", 30, [
+        ("ACME (certbot)", "certbot renew"),
+    ]),
+    "ssh_weak_kex": ("vuln", "medium", 30, [
+        ("Cisco IOS XE", "ip ssh server algorithm kex ecdh-sha2-nistp384 ecdh-sha2-nistp256 diffie-hellman-group16-sha512"),
+        ("Junos", "set system services ssh key-exchange ecdh-sha2-nistp384"),
+        ("OpenSSH (sshd_config)", "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256,ecdh-sha2-nistp384"),
+    ]),
+    "ssh_weak_enc": ("vuln", "high", 30, [
+        ("Cisco IOS XE", "ip ssh server algorithm encryption aes256-gcm aes128-gcm aes256-ctr aes192-ctr aes128-ctr"),
+        ("Junos", "set system services ssh ciphers aes256-ctr"),
+        ("OpenSSH (sshd_config)", "Ciphers aes256-gcm@openssh.com,chacha20-poly1305@openssh.com,aes256-ctr,aes128-ctr"),
+    ]),
+    "ssh_cbc_mac": ("vuln", "low", 30, [
+        ("Cisco IOS XE", "ip ssh server algorithm mac hmac-sha2-512 hmac-sha2-256"),
+        ("OpenSSH (sshd_config)", "MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com"),
+    ]),
+    "ssh_hostkey_alg": ("vuln", "low", 30, [
+        ("Cisco IOS XE", "ip ssh server algorithm hostkey rsa-sha2-512 rsa-sha2-256"),
+        ("OpenSSH (sshd_config)", "HostKeyAlgorithms ssh-ed25519,ecdsa-sha2-nistp384,rsa-sha2-512,rsa-sha2-256"),
+    ]),
+    "ike_weak": ("vuln", "high", 30, [
+        ("Cisco IOS XE", "crypto ikev2 proposal PQ-PROP\n encryption aes-gcm-256\n prf sha384\n group 20 19"),
+        ("Junos", "set security ike proposal P1 dh-group group20\nset security ike proposal P1 encryption-algorithm aes-256-gcm"),
+        ("FortiOS", "config vpn ipsec phase1-interface\n edit <name>\n  set dhgrp 20 19\n next\nend"),
+        ("strongSwan (swanctl.conf)", "proposals = aes256gcm16-prfsha384-ecp384"),
+    ]),
+    "dkim_1024": ("vuln", "medium", 30, [
+        ("OpenDKIM", "opendkim-genkey -b 2048 -s <selector> -d <domain>"),
+    ]),
+    "dnssec_sha1": ("vuln", "medium", 90, [
+        ("BIND 9 (named.conf)", "dnssec-policy \"ecdsa\" {\n  keys { csk lifetime unlimited algorithm ecdsap256sha256; };\n};"),
+    ]),
+    "no_hybrid_high": ("transition", "high", 90, [
+        ("Cisco IOS XE 26.1+", "crypto ikev2 fragmentation mtu 1400\ncrypto ikev2 proposal PQ-PROP\n encryption aes-gcm-256\n prf sha384\n group 20\n pqc mlkem768 optional"),
+        ("Cisco IOS XE (RFC 8784 PPK)", "crypto ikev2 keyring KR\n peer PEER\n  ppk manual id <id> key <key>"),
+        ("strongSwan 6+ (swanctl.conf)", "proposals = aes256gcm16-prfsha384-ecp384-ke1_mlkem768"),
+        ("OpenSSH 9.9+ (sshd_config)", "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256"),
+        ("nginx + OpenSSL 3.5", NGINX_GROUPS),
+    ]),
+    "no_hybrid_web": ("transition", "medium", 90, [
+        ("nginx + OpenSSL 3.5", NGINX_GROUPS),
+        ("Apache httpd + OpenSSL 3.5", APACHE_GROUPS),
+        ("HAProxy + OpenSSL 3.5", "global\n  ssl-default-bind-curves X25519MLKEM768:X25519:secp384r1"),
+    ]),
+    "no_tls13": ("transition", "medium", 90, [
+        ("nginx", "ssl_protocols TLSv1.2 TLSv1.3;"),
+        ("Apache httpd", "SSLProtocol -all +TLSv1.2 +TLSv1.3"),
+    ]),
+    "ike_no_intermediate": ("transition", "medium", 90, []),
+    "long_lifetime": ("transition", "medium", 365, []),
+    "self_signed": ("transition", "low", 365, []),
+    "draft_kyber": ("transition", "medium", 90, [
+        ("nginx + OpenSSL 3.5", NGINX_GROUPS),
+    ]),
+    "expiring": ("info", "low", 30, []),
+    "unverifiable": ("info", "low", 90, []),
+    "hybrid_ok": ("good", "low", 365, []),
+}
+
+
+
+def text(key: str, lang: str = "nb") -> tuple[str, str, str]:
+    """Tittel, detalj og tiltak fra språkfilen (app/locales/<lang>.json, seksjon «findings»)."""
+    t = i18n.section(lang, "findings").get(key) or {}
+    return t.get("title", key), t.get("detail", ""), t.get("fix", "")
