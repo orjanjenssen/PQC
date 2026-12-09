@@ -21,6 +21,17 @@ tiltaksplan for 30/90/365 dager. Kjører kun internt; ingen data forlater server
 
 Proben trenger **ikke** OpenSSL 3.5 på verten; ClientHello bygges i Python.
 
+**Kartlegging av alle TLS-grupper** (valgfritt, «Flere mål og innstillinger»): én forbindelse per gruppe
+(TLS 1.3: hybrid/ML-KEM, x25519/x448, P-256/384/521, ffdhe2048–4096; TLS 1.2: ECDHE-kurver).
+TLS 1.3 sendes med tom `key_share`, så serveren svarer HelloRetryRequest for grupper den godtar.
+Resultatet vises i detaljraden og i inventaret, og gir funnet «Hybrid PQ støttes, men er ikke foretrukket»
+når serveren kan hybrid, men velger klassisk når klienten tilbyr begge (påvirker ikke scoren).
+Gir rundt 20 ekstra forbindelser per TLS-tjeneste; `TLS_ENUM_GROUPS=auto` (standard) kjører den bare når skannet
+har høyst `TLS_ENUM_MAX` (25) TLS-tjenester. `on` = alltid, `off` = aldri (kan da ikke slås på fra UI/API).
+For TLS 1.2 mot servere med ECDSA-sertifikat må sertifikatets kurve også stå i listen (RFC 8422);
+en gruppe regnes da bare som godtatt når ServerKeyExchange faktisk velger den, så kurver serveren
+rangerer lavere enn sertifikatkurven kan mangle i TLS 1.2-listen.
+
 ### Deploy (Docker på en Linux-VM i serversonen)
 
 ```bash

@@ -104,6 +104,10 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
     "draft_kyber": ("transition", "medium", 90, [
         ("nginx + OpenSSL 3.5", NGINX_GROUPS),
     ]),
+    "hybrid_not_preferred": ("transition", "low", 90, [
+        ("nginx + OpenSSL 3.5", NGINX_GROUPS),
+        ("Apache httpd + OpenSSL 3.5", APACHE_GROUPS),
+    ]),
     "expiring": ("info", "low", 30, []),
     "unverifiable": ("info", "low", 90, []),
     "hybrid_ok": ("good", "low", 365, []),

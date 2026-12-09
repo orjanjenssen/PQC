@@ -57,6 +57,28 @@ MAX_HOSTS = int(os.environ.get("MAX_HOSTS", "256"))
 MAX_SERVICES = int(os.environ.get("MAX_SERVICES", "400"))
 WORKERS = int(os.environ.get("SCAN_WORKERS", "24"))
 TIMEOUT = float(os.environ.get("SCAN_TIMEOUT", "6"))
+# Kartlegging av alle TLS-grupper (issue #8) gir ~20 ekstra forbindelser per TLS-tjeneste.
+# auto = bare når skannet har høyst TLS_ENUM_MAX TLS-tjenester. off i miljøet kan ikke overstyres fra API-et.
+ENUM_MODES = ("auto", "on", "off")
+TLS_ENUM_MAX = int(os.environ.get("TLS_ENUM_MAX", "25"))
+
+
+def enum_mode_default() -> str:
+    m = os.environ.get("TLS_ENUM_GROUPS", "auto").strip().lower()
+    return m if m in ENUM_MODES else "auto"
+
+
+def enum_decision(requested: str | None, n_tls: int) -> bool:
+    """Skal alle grupper kartlegges? Administratorens off vinner alltid."""
+    env = enum_mode_default()
+    if env == "off":
+        return False
+    mode = requested if requested in ENUM_MODES and requested != "auto" else env
+    if mode == "on":
+        return True
+    if mode == "off":
+        return False
+    return n_tls <= TLS_ENUM_MAX
 
 
 # Standard når SCAN_ALLOW mangler: private nett (RFC 1918 + IPv6 ULA). Loopback er bevisst IKKE med (issue #24);
@@ -236,15 +258,15 @@ def tcp_open(ip, port, timeout=1.5) -> bool:
         return False
 
 
-def run_probe(svc: dict) -> dict:
+def run_probe(svc: dict, enum_groups: bool = False) -> dict:
     t0 = time.time()
     host, ip, port = svc["host"], svc["ip"], svc["port"]
     sni = host if not is_ip(host) else None
     try:
         if svc["probe"] == "tls":
-            r = scan_tls(ip, port, sni=sni, timeout=TIMEOUT)
+            r = scan_tls(ip, port, sni=sni, timeout=TIMEOUT, enum_groups=enum_groups)
         elif svc["probe"] in STARTTLS:
-            r = scan_tls(ip, port, sni=sni, timeout=TIMEOUT + 4, starttls=svc["probe"])
+            r = scan_tls(ip, port, sni=sni, timeout=TIMEOUT + 4, starttls=svc["probe"], enum_groups=enum_groups)
         elif svc["probe"] == "ssh":
             r = scan_ssh(ip, port, timeout=TIMEOUT)
         elif svc["probe"] == "ike":
@@ -257,7 +279,8 @@ def run_probe(svc: dict) -> dict:
     return {**svc, **r}
 
 
-def run_scan(text: str, profiles: list[str], extra_ports: str, discover: bool, progress) -> dict:
+def run_scan(text: str, profiles: list[str], extra_ports: str, discover: bool, progress,
+             enum_groups: str | None = None) -> dict:
     """progress(fase, ferdig, totalt, melding)"""
     started = time.time()
     logs = []
@@ -288,9 +311,13 @@ def run_scan(text: str, profiles: list[str], extra_ports: str, discover: bool, p
     open_svcs = open_svcs[:MAX_SERVICES]
 
     results = []
+    n_tls = sum(1 for s in open_svcs if s["probe"] == "tls" or s["probe"] in STARTTLS)
+    enum = enum_decision(enum_groups, n_tls)
+    if n_tls:
+        log(f"TLS-gruppekartlegging: {'på' if enum else 'av'} ({n_tls} TLS-tjenester)")
     progress("probe", 0, len(open_svcs), f"Håndtrykk mot {len(open_svcs)} tjenester")
     with ThreadPoolExecutor(max_workers=WORKERS) as ex:
-        futs = [ex.submit(run_probe, s) for s in open_svcs]
+        futs = [ex.submit(run_probe, s, enum) for s in open_svcs]
         for i, f in enumerate(as_completed(futs), 1):
             r = f.result()
             # IKE uten svar på UDP er sannsynligvis ingen VPN – ta bare med hvis noe svarte
@@ -313,5 +340,5 @@ def run_scan(text: str, profiles: list[str], extra_ports: str, discover: bool, p
     for i, r in enumerate(sorted(results, key=lambda x: (x["host"], x["port"]))):
         r["id"] = f"S{i + 1:03d}"
     results.sort(key=lambda x: x["id"])
-    return {"services": results, "domain_info": domain_info, "log": logs,
+    return {"services": results, "domain_info": domain_info, "log": logs, "enum_groups": enum,
             "candidates": len(services), "duration_s": round(time.time() - started, 1)}

@@ -227,7 +227,18 @@
     "set.reset": "Tilbakestill",
     "set.local": "Lagres i denne nettleseren. Serverens standard settes med DEFAULT_LANG og DEFAULT_ITSM i .env.",
     "demo.banner": "DEMO – alle enheter er simulert inne i denne containeren. Ingen ekte nett skannes.",
-    "demo.tag": "DEMO"
+    "demo.tag": "DEMO",
+    "adv.enum": "Kartlegg alle TLS-grupper",
+    "adv.enum.auto": "Auto (små skann, ≤ {n} TLS-tjenester)",
+    "adv.enum.on": "På (alltid)",
+    "adv.enum.off": "Av",
+    "adv.enum.hint": "Én forbindelse per gruppe – rundt 20 ekstra per TLS-tjeneste.",
+    "adv.enum.locked": "Slått av av administrator (TLS_ENUM_GROUPS=off).",
+    "d.accepted": "Godtatte grupper ({v})",
+    "d.none": "ingen bekreftet",
+    "d.notpref": "Hybrid-rekkefølge",
+    "d.notpref.v": "støttes, men serveren foretrekker klassisk",
+    "inv.accepted": "TLS-grupper som godtas (kartlagt)"
   },
   "report": {
     "dim": {
@@ -460,6 +471,11 @@
       "title": "Hybrid PQ-nøkkelutveksling er på plass",
       "detail": "Disse tjenestene forhandlet fram en hybrid (klassisk + ML-KEM/sntrup) nøkkelutveksling.",
       "fix": "Behold, og vurder å kreve PQ («required») når alle klienter støtter det."
+    },
+    "hybrid_not_preferred": {
+      "title": "Hybrid PQ støttes, men er ikke foretrukket",
+      "detail": "Serveren godtar en hybrid gruppe når den testes alene, men valgte en klassisk gruppe da klienten tilbød begge. Klienter med PQ-støtte får dermed ikke hybrid nøkkelutveksling.",
+      "fix": "Sett den hybride gruppen først i serverens gruppeliste (serverpreferanse), og behold klassiske grupper som reserve."
     }
   },
   "itsm": {

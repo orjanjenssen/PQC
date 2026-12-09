@@ -117,6 +117,8 @@ async function renderHome() {
       <div class="row"><label>${t("adv.ports")} <input class="inp" id="xp" placeholder="8080, 2222/ssh, 10443"></label>
         <label class="chip on"><input type="checkbox" id="disc" checked>${t("adv.discover")}</label>
         <label>${t("adv.name")} <input class="inp" id="nm" placeholder="${t("adv.optional")}"></label></div>
+      <div class="row"><label>${t("adv.enum")} <select class="inp" id="enum">${enumOptions()}</select></label>
+        <span class="hint" id="enumhint">${t("adv.enum.hint")}</span></div>
       <div class="hint" id="cfg"></div>
     </details>
     <p class="lead">${t("hero.lead")}</p>
@@ -139,6 +141,8 @@ async function renderHome() {
   $("#f").addEventListener("submit", startScan);
   if (CFG) {
     $("#profiles").innerHTML = profileChips(CFG.profiles);
+    $("#enum").innerHTML = enumOptions();
+    if (CFG.enum_groups === "off") { $("#enum").disabled = true; $("#enumhint").textContent = t("adv.enum.locked"); }
     const mode = CFG.mode === "public" ? t("cfg.public") : t("cfg.private");
     $("#cfg").textContent = `${mode}SCAN_ALLOW ${CFG.allow.join(", ")}${CFG.allow_domains?.length ? ` · ${t("cfg.domains")} ${CFG.allow_domains.join(", ")}` : ""} · ${t("cfg.max", { n: CFG.max_hosts })}`;
   }
@@ -193,7 +197,7 @@ async function startScan(e) {
   const targets = [$("#q").value, $("#ta").value].join("\n").trim();
   if (!targets) { $("#q").focus(); return; }
   const profiles = $$("#profiles input:checked").map(i => i.value);
-  const body = { targets, profiles, extra_ports: $("#xp").value, discover: $("#disc").checked, name: $("#nm").value };
+  const body = { targets, profiles, extra_ports: $("#xp").value, discover: $("#disc").checked, name: $("#nm").value, enum_groups: $("#enum").value };
   try {
     const r = await api("/api/scans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     go(`/scan/${r.id}`);
@@ -339,6 +343,11 @@ function renderReport(d) {
   $$("section.rs").forEach(s => obs.observe(s));
 }
 
+function enumOptions() {
+  const n = CFG?.enum_max ?? 25, def = CFG?.enum_groups ?? "auto";
+  const lab = { auto: t("adv.enum.auto", { n }), on: t("adv.enum.on"), off: t("adv.enum.off") };
+  return ["auto", "on", "off"].map(m => `<option value="${m}"${m === "auto" ? " selected" : ""}>${esc(lab[m])}${m === def && m !== "auto" ? " ★" : ""}</option>`).join("");
+}
 function svcLabel(S, t) { const s = S.find(x => x.id === t); return s ? `${s.host}:${s.port}` : t; }
 function tlsSummary(s) {
   if (!s.versions) return s.probe === "ssh" ? "SSH" : s.probe === "ike" ? "IKEv2" : "";
@@ -353,6 +362,9 @@ function detailHtml(s) {
   const kv = (k, v) => v ? `<div><b style="color:var(--tx)">${k}:</b> ${v}</div>` : "";
   let h = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 20px">`;
   if (s.hybrid_probe) h += kv(t("d.hybrid"), esc(`${s.hybrid_probe.version}, ${t("d.group")} ${s.hybrid_probe.group}${s.hybrid_probe.hrr ? " (HelloRetryRequest)" : ""}, ${s.hybrid_probe.cipher}`));
+  if (s.accepted_groups) h += Object.entries(s.accepted_groups).map(([v, gs]) =>
+    kv(t("d.accepted", { v: esc(v) }), gs.length ? gs.map(g => `<span class="tag" style="border-color:${/MLKEM|Kyber/.test(g) ? "var(--hybrid)" : "var(--classical)"}">${esc(g)}</span>`).join(" ") : t("d.none"))).join("");
+  if (s.hybrid_not_preferred) h += kv(t("d.notpref"), `<span class="err">${t("d.notpref.v")}</span>`);
   if (s.negotiated_cipher) h += kv(t("d.negotiated"), esc(`${s.negotiated_version} ${s.negotiated_cipher}`));
   if (s.server_header) h += kv(t("d.server"), esc(s.server_header));
   if (s.weak_ciphers) h += kv(t("d.weak"), esc(s.weak_ciphers.join(", ")));
@@ -397,6 +409,7 @@ function inventoryHtml(I) {
   }
   return `<div class="inv">
     <div class="card"><h3>${t("inv.kex")}</h3>${hbars(I.kex_groups, kexColor)}</div>
+    ${I.tls_groups?.length ? `<div class="card"><h3>${t("inv.accepted")}</h3>${hbars(I.tls_groups, kexColor)}</div>` : ""}
     <div class="card"><h3>${t("inv.tls")}</h3>${hbars(I.tls_versions, verColor)}</div>
     <div class="card"><h3>${t("inv.cert")}</h3>${hbars(I.cert_keys, keyColor)}</div>
     <div class="card"><h3>${t("inv.life")}</h3>${hbars(I.lifetimes, k => k.startsWith("≤ 100") ? "var(--low)" : k.startsWith("≤ 398") ? "var(--medium)" : "var(--elevated)")}</div>

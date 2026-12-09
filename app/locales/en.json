@@ -227,7 +227,18 @@
     "set.reset": "Reset",
     "set.local": "Stored in this browser. The server default is set with DEFAULT_LANG and DEFAULT_ITSM in .env.",
     "demo.banner": "DEMO – all devices are simulated inside this container. No real network is scanned.",
-    "demo.tag": "DEMO"
+    "demo.tag": "DEMO",
+    "adv.enum": "Map all TLS groups",
+    "adv.enum.auto": "Auto (small scans, ≤ {n} TLS services)",
+    "adv.enum.on": "On (always)",
+    "adv.enum.off": "Off",
+    "adv.enum.hint": "One connection per group – about 20 extra per TLS service.",
+    "adv.enum.locked": "Disabled by the administrator (TLS_ENUM_GROUPS=off).",
+    "d.accepted": "Accepted groups ({v})",
+    "d.none": "none confirmed",
+    "d.notpref": "Hybrid order",
+    "d.notpref.v": "supported, but the server prefers classical",
+    "inv.accepted": "TLS groups accepted (mapped)"
   },
   "report": {
     "dim": {
@@ -460,6 +471,11 @@
       "title": "Hybrid PQ key exchange in place",
       "detail": "These services negotiated a hybrid (classical + ML-KEM/sntrup) key exchange.",
       "fix": "Keep it, and consider requiring PQ once all clients support it."
+    },
+    "hybrid_not_preferred": {
+      "title": "Hybrid PQ is supported but not preferred",
+      "detail": "The server accepts a hybrid group when it is offered alone, but chose a classical group when the client offered both. Clients with PQ support therefore do not get a hybrid key exchange.",
+      "fix": "Put the hybrid group first in the server's group list (server preference) and keep classical groups as a fallback."
     }
   },
   "itsm": {

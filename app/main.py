@@ -10,6 +10,7 @@ import sqlite3
 import threading
 import time
 import uuid
+from typing import Literal
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -77,6 +78,7 @@ class ScanRequest(BaseModel):
     profiles: list[str] = ["web", "ssh", "vpn", "mail"]
     extra_ports: str = ""
     discover: bool = True
+    enum_groups: Literal["auto", "on", "off"] = "auto"  # TLS-gruppekartlegging (issue #8)
 
 
 def _worker(sid: str, req: ScanRequest):
@@ -91,7 +93,8 @@ def _worker(sid: str, req: ScanRequest):
         with db() as c:
             c.execute("UPDATE scans SET status='running' WHERE id=?", (sid,))
         try:
-            raw = engine.run_scan(req.targets, req.profiles, req.extra_ports, req.discover, progress)
+            raw = engine.run_scan(req.targets, req.profiles, req.extra_ports, req.discover, progress,
+                                  req.enum_groups)
             analysis = scoring.analyze(raw, date.today(), DEFAULT_LANG)
             result = {**raw, "analysis": analysis}
             with db() as c:
@@ -244,6 +247,7 @@ def config():
             "default_profiles": list(engine.DEFAULT_PROFILES), "langs": i18n.available(),
             "languages": [i18n.meta(c) for c in i18n.available()],
             "demo": os.environ.get("DEMO", "") == "1",
+            "enum_groups": engine.enum_mode_default(), "enum_max": engine.TLS_ENUM_MAX,
             "default_lang": DEFAULT_LANG, "itsm": itsm.systems(), "default_itsm": DEFAULT_ITSM}
 
 

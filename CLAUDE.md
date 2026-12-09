@@ -18,7 +18,8 @@ app/
   main.py              FastAPI: REST-API, SQLite (/data/pqsjekk.db), bakgrunnstråder, basic auth, CSP
   scanner/
     engine.py          Mål -> tjenester (allowlist SCAN_ALLOW, portprofiler, discovery) -> prober
-    tls.py             Egenbygd ClientHello (X25519MLKEM768 m.fl.), versjonsprober, sertkjede via ssl
+    tls.py             Egenbygd ClientHello (X25519MLKEM768 m.fl.), versjonsprober, sertkjede via ssl,
+                       valgfri gruppekartlegging (accepted_groups, TLS_ENUM_GROUPS=auto|on|off, issue #8)
     ssh.py             Leser KEXINIT etter banner; vertsnøkler via paramiko (ingen innlogging)
     ike.py             IKEv2 IKE_SA_INIT med ADDKE1=ML-KEM (RFC 9370), COOKIE/INVALID_KE, svak-gruppe-probe
     dnscheck.py        Underdomene-ordliste, MX, DNSSEC-algoritmer, DKIM-nøkkelstørrelse
@@ -84,7 +85,7 @@ Testet i utviklingsmiljø:
    Commit og push til standardgrenen.
 2. Kjør `docker build` og fiks eventuelle feil.
 3. Test mot en offentlig hybrid-server (f.eks. www.cloudflare.com:443) og OpenSSH 10 – forvent X25519MLKEM768 / mlkem768x25519-sha256.
-4. ~~pytest-tester for parserne~~ – gjort: `tests/` (192 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
+4. ~~pytest-tester for parserne~~ – gjort: `tests/` (215 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
 5. Verifiser IKEv2-proben mot en IOS XE 26.1-ruter med `pqc mlkem768 optional`, sammenlign med `show crypto ikev2 sa detailed`.
    Testplan: `docs/testplan-ikev2-cisco.md` (T01–T20, rutere og svitsjer).
 

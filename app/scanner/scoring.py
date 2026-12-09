@@ -124,6 +124,8 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
                 h.append(85); issues["ike_weak"].append(sid)
             if st == "classical" and not s.get("intermediate"):
                 issues["ike_no_intermediate"].append(sid)
+        if s.get("hybrid_not_preferred"):
+            issues["hybrid_not_preferred"].append(sid)  # info om rekkefølge, påvirker ikke score
         if st == "draft":
             issues["draft_kyber"].append(sid)
         if st == "unverifiable":
@@ -265,11 +267,13 @@ def matrix(services) -> dict:
 
 
 def inventory(services, dinfo, lang: str = "nb") -> dict:
-    inv = {k: Counter() for k in ("tls_versions", "kex_groups", "cert_keys", "sig_hash", "ssh_kex", "ssh_hostkeys",
+    inv = {k: Counter() for k in ("tls_versions", "kex_groups", "tls_groups", "cert_keys", "sig_hash", "ssh_kex", "ssh_hostkeys",
                                   "ike", "vendors", "lifetimes")}
     for s in services:
         if s.get("kex_group"):
             inv["kex_groups"][s["kex_group"]] += 1
+        for g in sorted({g for gs in (s.get("accepted_groups") or {}).values() for g in gs}):
+            inv["tls_groups"][g] += 1
         for v, ok in s.get("versions", {}).items():
             if ok:
                 inv["tls_versions"][v] += 1
