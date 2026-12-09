@@ -1,0 +1,4 @@
+{"ts":1765189000.1,"uid":"S1","id.orig_h":"10.1.4.40","id.orig_p":40001,"id.resp_h":"10.0.0.6","id.resp_p":22,"version":2,"auth_success":true,"client":"SSH-2.0-OpenSSH_10.0","server":"SSH-2.0-OpenSSH_10.0","cipher_alg":"chacha20-poly1305@openssh.com","mac_alg":"umac-64-etm@openssh.com","compression_alg":"none","kex_alg":"mlkem768x25519-sha256","host_key_alg":"ssh-ed25519"}
+{"ts":1765189001.2,"uid":"S2","id.orig_h":"10.1.4.41","id.orig_p":40002,"id.resp_h":"10.0.0.6","id.resp_p":22,"version":2,"kex_alg":"curve25519-sha256","host_key_alg":"rsa-sha2-512"}
+{"ts":1765189002.3,"uid":"S3","id.orig_h":"fd00::1:2","id.orig_p":40003,"id.resp_h":"fd00::6","id.resp_p":22,"version":2,"kex_alg":"sntrup761x25519-sha512@openssh.com"}
+not json at all

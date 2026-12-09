@@ -274,6 +274,7 @@ function renderReport(d) {
 
     <section class="rs" id="s3"><h2><small>03</small>${sections[2]}</h2>
       <div class="card">${matrixHtml(A.matrix)}</div>
+      ${trafficHtml(R.traffic)}
       <div class="card" style="margin-top:14px">
         <div class="filters" id="flt">${["alle", "hybrid", "classical", "unverifiable"].map((k, i) => `<span class="chip ${i ? "" : "on"}" data-f="${k}">${k === "alle" ? t("flt.all") : stateLabel(k)}</span>`).join("")}
           <input class="inp" id="srch" placeholder="${t("flt.search")}" style="margin-left:auto"></div>
@@ -311,7 +312,7 @@ function renderReport(d) {
     $("#tbl").innerHTML = `<tr>${cols.map(([k, l]) => `<th data-k="${k}">${l}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>` +
       rows.map(s => `<tr class="r" data-id="${esc(s.id)}"><td class="mono">${esc(s.id)}</td><td>${esc(s.host)}${s.host !== s.ip ? `<div class="hint mono">${esc(s.ip)}</div>` : ""}</td>
         <td class="mono">${s.port}${s.transport === "udp" ? "/udp" : ""}</td><td>${esc(chanLabel(s.channel))}</td>
-        <td><span class="st"><i class="dot" style="background:${STATE_COLOR[s.kex_state] || "var(--unver)"}"></i>${esc(stateLabel(s.kex_state))}</span>${s.ppk ? ` <span class="tag" style="border-color:var(--hybrid)">${t("tag.ppk")}</span>` : ""}${s.mitigation ? ` <span class="tag">${t("mit.tag")}</span>` : ""}</td>
+        <td><span class="st"><i class="dot" style="background:${STATE_COLOR[s.kex_state] || "var(--unver)"}"></i>${esc(stateLabel(s.kex_state))}</span>${s.ppk ? ` <span class="tag" style="border-color:var(--hybrid)">${t("tag.ppk")}</span>` : ""}${s.mitigation ? ` <span class="tag">${t("mit.tag")}</span>` : ""}${s.traffic && (s.traffic.hybrid + s.traffic.classical) ? ` <span class="tag" style="white-space:nowrap;border-color:${s.traffic.classical ? "var(--classical)" : "var(--hybrid)"}">${t("tag.traffic", { p: Math.round(100 * s.traffic.hybrid / (s.traffic.hybrid + s.traffic.classical)) })}</span>` : ""}</td>
         <td class="mono" style="font-size:12px">${esc(s.kex_group || "–")}</td><td>${esc(tlsSummary(s))}</td><td>${esc(keySummary(s))}</td><td>${cnsaBadge(s.cnsa)}</td><td>${esc(s.vendor_detected || "")}</td></tr>`).join("");
   }
   drawTable();
@@ -338,6 +339,7 @@ function renderReport(d) {
   });
   $("#prt").addEventListener("click", () => window.print());
   wireRegister(d);
+  wireTraffic(d);
   $("#rescan").addEventListener("click", async () => { const r = await api("/api/scans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...d.request, name: d.name }) }); go(`/scan/${r.id}`); });
 
   // aktiv seksjon i innholdsfortegnelsen
@@ -435,6 +437,46 @@ function wireRegister(d) {
     $("#poamtxt").textContent = t("r.copied");
   });
 }
+/* ------------------------------------------------------------ observert trafikk (Zeek, #11) */
+function trafficHtml(T) {
+  const head = `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+      <h3 style="margin:0">${t("tr.title")}</h3><span class="noprint" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input type="file" id="trfile" multiple accept=".log,.gz,.json,.txt" aria-label="${t("tr.title")}">
+      <button class="btn ghost" id="trup" type="button">${t("tr.upload")}</button>${T ? `<button class="btn ghost" id="trdel" type="button">${t("tr.delete")}</button>` : ""}
+      <span class="hint" id="trmsg"></span></span></div><p class="hint">${t("tr.sub")}</p>`;
+  if (!T) return `<div class="card" style="margin-top:14px">${head}<div class="hint">${t("tr.none")}</div></div>`;
+  const tot = Math.max(1, T.hybrid + T.classical + T.unknown);
+  const parts = [["hybrid", "var(--hybrid)"], ["classical", "var(--classical)"], ["unknown", "var(--unver)"]];
+  const per = T.first_ts && T.last_ts ? ` · ${t("tr.period")}: ${new Date(T.first_ts * 1000).toLocaleString(LOCALE())} – ${new Date(T.last_ts * 1000).toLocaleString(LOCALE())}` : "";
+  return `<div class="card" style="margin-top:14px">${head}
+    <div class="kexbar">${parts.map(([k, c]) => `<i title="${t("tr." + k)}: ${T[k]}" style="width:${T[k] / tot * 100}%;background:${c}"></i>`).join("")}</div>
+    <div class="legend">${parts.map(([k, c]) => `<span><i class="dot" style="background:${c}"></i>${t("tr." + k)} <b>${T[k]}</b></span>`).join("")}</div>
+    <div class="hint" style="margin-top:6px">${esc(t("tr.stats", { r: T.records, f: T.files, m: T.matched, u: T.unmatched_count }))}${esc(per)}
+      ${T.skipped ? ` · ${t("tr.skipped", { n: T.skipped })}` : ""}${T.overflow ? ` · ${t("tr.overflow", { n: T.overflow })}` : ""} · ${t("tr.clients", { m: t("tr.mode." + (T.client_mode || "prefix")) })}</div>
+    ${T.unmatched.length ? `<details style="margin-top:8px"><summary>${t("tr.unmatched")} (${T.unmatched_count})</summary><table class="svc"><tr><th>${t("tr.server")}</th><th>SNI</th><th>${t("tr.conns")}</th><th>${t("tr.hybrid")}</th><th>${t("tr.classical")}</th></tr>
+      ${T.unmatched.map(u => `<tr><td class="mono">${esc(u.server)} ${esc(u.proto)}</td><td>${esc(u.sni || "")}</td><td>${u.n}</td><td>${u.hybrid}</td><td>${u.classical}</td></tr>`).join("")}</table></details>` : ""}</div>`;
+}
+function wireTraffic(d) {
+  const msg = m => { $("#trmsg").textContent = m; };
+  $("#trup")?.addEventListener("click", async () => {
+    const files = [...($("#trfile").files || [])]; if (!files.length) return;
+    msg(t("tr.busy"));
+    try {
+      let added = 0;
+      for (const f of files) {
+        const r = await fetch(`/api/scans/${encodeURIComponent(d.id)}/traffic?${qs()}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.detail || r.status);
+        added += j.added;
+      }
+      msg(t("tr.ok", { r: added }));
+      await regRefresh(d.id);
+    } catch (e) { msg(`${t("tr.err")}: ${e.message}`); }
+  });
+  $("#trdel")?.addEventListener("click", async () => {
+    try { await regSend(`/api/scans/${encodeURIComponent(d.id)}/traffic`, "DELETE"); await regRefresh(d.id); } catch { msg(t("tr.err")); }
+  });
+}
 /* CNSA-samsvar (issue #7): 2 = CNSA 2.0, 1 = kun CNSA 1.0, 0 = ikke CNSA, "" = ikke vurdert */
 function cnsaLevel(c) { return c ? (c["2.0"] ? 2 : c["1.0"] ? 1 : 0) : ""; }
 function cnsaBadge(c) {
@@ -485,6 +527,12 @@ function detailHtml(s) {
   if (s.chosen) h += kv(t("d.ike"), esc(Object.entries(s.chosen).filter(([k, v]) => v && k !== "dh_id").map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" · ")));
   if (s.chosen) h += kv(t("d.frag"), `${s.intermediate ? t("yes") : t("no")} / ${s.fragmentation ? t("yes") : t("no")}`);
   if (s.ppk) h += kv(t("d.ppk"), t("d.ppk.v"));
+  if (s.traffic) {
+    const T = s.traffic;
+    h += kv(t("d.traffic"), esc(t("d.traffic.v", { n: T.n, h: T.hybrid, c: T.classical })) + (T.versions.length ? ` · ${esc(T.versions.map(([k, v]) => `${k} ${v}`).join(", "))}` : ""));
+    if (T.groups.length) h += kv(t("d.tgroups"), `<span class="mono">${esc(T.groups.map(([k, v]) => `${k} ${v}`).join(", "))}</span>`);
+    if (T.clients_classical.length) h += kv(t("d.tclients"), `<span class="mono">${esc(T.clients_classical.map(([k, v]) => `${k} (${v})`).join(", "))}</span>`);
+  }
   if (s.weak_accepted) h += kv(t("d.weakacc"), esc(`${s.weak_accepted.encr} / ${s.weak_accepted.dh}`));
   if (s.cnsa) h += kv(t("d.cnsa"), (s.cnsa.complete ? "" : `<span class="hint">${t("cnsa.partial")}</span>`) +
     (s.cnsa.deviations.length ? s.cnsa.deviations.map(d => `<div${d.level === 0 ? ' class="err"' : ""}>${esc(d.text)}</div>`).join("") : t("d.cnsa.ok")));

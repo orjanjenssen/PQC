@@ -190,6 +190,21 @@ isolering / akseptert risiko, kompenserende tiltak og milepæl). Listen vises i 
 `PUT/DELETE /api/register/assets/{vert}` og `/api/register/mitigations/{vert}:{port}/{tcp|udp}`. Input valideres
 (lengde, faste verdier, dato), og CSV-celler har formelvern.
 
+### Observert trafikk (Zeek, valgfritt)
+
+Skanningen viser hva en tjeneste *kan*. Zeek-logger viser hva klientene *faktisk* forhandler. I seksjon 03 kan du
+laste opp `ssl.log` og/eller `ssh.log` (Zeek ASCII/TSV eller JSON, også `.log.gz`). Postene kobles til tjenestene
+i skannet på IP og port. Det gir hybrid- og klassisk-andel, forhandlede grupper og versjoner, klientnett som forhandler
+klassisk, og servere som bare finnes i trafikken (ikke i skannet). To funn kommer i tillegg, uten å endre scoren:
+«klienter forhandler klassisk mot tjenester som kan hybrid» og «TLS 1.0/1.1 i faktisk bruk».
+
+- Bare aggregater lagres (tabell `traffic`), aldri rålinjer. Klient-IP lagres som /24- eller /64-prefiks
+  (`TRAFFIC_CLIENTS=prefix|full|none`). Data slettes med «Fjern trafikkdata» eller når skannet slettes.
+- Grenser: `TRAFFIC_MAX_MB` (standard 100) for opplastet og utpakket størrelse, maks 5 000 servere per skann.
+- Importen sender ingen pakker. Servere som bare finnes i loggene, skannes ikke.
+- API: `POST /api/scans/{id}/traffic` (fila som rå kropp; flere filer legges sammen), `DELETE /api/scans/{id}/traffic`.
+- Demoen importerer eksempellogger fra `demo/zeek/`.
+
 ### CNSA-samsvar
 
 Hver tjeneste får et eget **CNSA-merke** (2.0 / 1.0 / ikke CNSA, `*` = delvis vurdert) med avviksliste i detaljraden,

@@ -114,6 +114,8 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
         ("Cisco IOS XE (IKEv2)", "crypto ikev2 proposal CNSA\n encryption aes-gcm-256\n prf sha384\n group 20\n! CNSA 2.0: legg til ML-KEM-1024 som tilleggsnøkkelutveksling der plattformen støtter det"),
         ("OpenSSH", "KexAlgorithms mlkem1024nistp384-sha384,ecdh-sha2-nistp384\nHostKeyAlgorithms ecdsa-sha2-nistp384\nCiphers aes256-gcm@openssh.com,aes256-ctr\nMACs hmac-sha2-512-etm@openssh.com,hmac-sha2-512"),
     ]),
+    "traffic_classical_on_hybrid": ("transition", "low", 90, []),
+    "traffic_legacy": ("info", "medium", 30, []),
     "expiring": ("info", "low", 30, []),
     "unverifiable": ("info", "low", 90, []),
     "hybrid_ok": ("good", "low", 365, []),
