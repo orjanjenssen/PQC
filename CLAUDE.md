@@ -1,8 +1,10 @@
 # CLAUDE.md – PQ-sjekk
 
-On-prem Post-Quantum Readiness-skanner for Kystverket. Skanner egne servere,
-Cisco-bokser og VPN-er og viser hvilke som forhandler hybrid post-kvante
-nøkkelutveksling. UI og tekster er på norsk (bokmål).
+Selvhostet, leverandørnøytral Post-Quantum Readiness-skanner for alle virksomheter.
+Skanner nettsider, servere, nettverksutstyr, IoT/OT, VPN og andre TLS/SSH/IKEv2-tjenester
+og viser hvilke som forhandler hybrid post-kvante nøkkelutveksling.
+UI og rapport på norsk (bokmål, standard) og engelsk. Ingen organisasjons- eller
+leverandørspesifikke referanser i kode eller tekster.
 
 ## Prioriteringer (eierens krav)
 1. **Sikkerhet først**, deretter funksjonalitet, deretter design.
@@ -20,7 +22,9 @@ app/
     ssh.py             Leser KEXINIT etter banner; vertsnøkler via paramiko (ingen innlogging)
     ike.py             IKEv2 IKE_SA_INIT med ADDKE1=ML-KEM (RFC 9370), COOKIE/INVALID_KE, svak-gruppe-probe
     dnscheck.py        Underdomene-ordliste, MX, DNSSEC-algoritmer, DKIM-nøkkelstørrelse
-    scoring.py         5 dimensjoner (vekter 21/40/13/13/13), funn med Cisco-CLI, matrise, inventar, 30/90/365-plan
+    scoring.py         5 dimensjoner (vekter 21/40/13/13/13), matrise, inventar, 30/90/365-plan (nb/en)
+    findings.py        Funn: tekster nb/en + konfigurasjonseksempler for flere plattformer
+    vendors.py         Leverandørnøytral gjenkjenning (banner, Server-header, sertifikat)
     util.py            Socket-hjelpere, SMTP STARTTLS
   static/              index.html + app.css + app.js (vanilla JS/SVG, ingen CDN – CSP: script-src 'self', ingen inline JS)
 tests/                 pytest: parsere + prober mot lokale stub-servere; test_network.py kun med -m network

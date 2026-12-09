@@ -64,7 +64,7 @@ class TestReadKexinit:
 
     def test_lines_before_banner_are_skipped(self):
         pkt = kexinit_packet(["curve25519-sha256"])
-        pre = [b"Velkommen til Kystverket\r\n", b"Uautorisert bruk forbudt\r\n"]
+        pre = [b"Velkommen til example.com\r\n", b"Uautorisert bruk forbudt\r\n"]
         with TCPStub(ssh_stub(b"SSH-2.0-Cisco-1.25\r\n", pkt, pre)) as s:
             r = ssh.read_kexinit("127.0.0.1", s.port, timeout=3)
         assert r["banner"] == "SSH-2.0-Cisco-1.25"

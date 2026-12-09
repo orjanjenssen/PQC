@@ -78,7 +78,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now pqsjekk
 
 ### Bruk
 
-Ett mål per linje: `kystverket.local`, `10.20.30.0/27`, `sw-core01`, `host:22`,
+Ett mål per linje: `example.com`, `10.20.30.0/27`, `sw-core01`, `host:22`,
 `https://portal.intern:8443`, `ssh://host:2222`, `ike://vpn-hub:500`.
 Domener med «Oppdag underdomener og MX» slås opp mot ordliste + MX via intern DNS.
 
@@ -120,7 +120,7 @@ svarte en TLS-inspiserende proxy, ikke målet.
 
 ### Begrensninger
 
-- IKEv1, Check Point-communities, RADIUS/TACACS+, MACsec og klientsiden kan ikke sees
+- IKEv1 og leverandørspesifikke VPN-tunneler, WireGuard, RADIUS/TACACS+, MACsec og klientsiden kan ikke sees
   fra nettet – de listes i rapportens seksjon 07.
 - IKEv2-ML-KEM-ID-ene (35/36/37) følger draft-ietf-ipsecme-ikev2-mlkem og er testet mot en
   simulert responder, ikke mot fysisk IOS XE 26.1. Verifiser første gang med

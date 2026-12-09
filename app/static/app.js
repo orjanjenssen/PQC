@@ -23,7 +23,7 @@ const DIMS = [
   ["hndl", "Høst nå, dekrypter senere", "Hvilke langlivede kanaler som fortsatt bare bruker klassisk nøkkelutveksling.", "⏱"],
   ["trust", "Tillitsankre (PKI)", "Hvordan CA-er og sertifikatnøkler tåler et algoritmebytte.", "⚿"],
   ["agility", "Kryptosmidighet", "Om fornyelse er automatisert, så et nøkkelbytte tar dager – ikke måneder.", "↻"],
-  ["vendor", "Leverandør og tredjepart", "Hvor PQ-støtten avhenger av Cisco, Check Point og andre leverandørers fastvare.", "▦"],
+  ["vendor", "Leverandør og tredjepart", "Hvor PQ-støtten avhenger av leverandørens fastvare og veikart.", "▦"],
 ];
 
 /* ------------------------------------------------------------ prikk-gauge */
@@ -88,16 +88,16 @@ async function renderHome() {
   app.innerHTML = `
   <div class="hero">
     <h1>Post-Quantum Readiness</h1>
-    <div class="sub">Se hvilke av dine servere, Cisco-bokser og VPN-er<br>som forhandler hybrid post-kvante nøkkelutveksling</div>
+    <div class="sub">Se hvilke nettsider, servere, nettverksbokser, IoT-enheter og VPN-er<br>som forhandler hybrid post-kvante nøkkelutveksling</div>
     <form id="f" class="searchbox" autocomplete="off">
       <span style="color:var(--accent2)">⌕</span>
-      <input id="q" placeholder="kystverket.local, 10.10.0.0/24, vpn.example.no:500 …" aria-label="Mål">
+      <input id="q" placeholder="example.com, 10.10.0.0/24, vpn.example.com:500 …" aria-label="Mål">
       <button class="btn" type="submit">Skann <span>→</span></button>
     </form>
     <div class="trust"><span>Kjører kun on-prem</span><span>TLS, e-post, VPN (IKEv2) og SSH</span><span>Ingen innlogging, ingen exploits</span></div>
     <details class="adv"><summary>Flere mål og innstillinger</summary>
       <label>Mål (ett per linje: domene, vertsnavn, IP, CIDR, host:port eller URL)</label>
-      <textarea id="ta" placeholder="kystverket.local&#10;10.20.30.0/27&#10;https://portal.intern:8443&#10;vpn-hub.intern:500"></textarea>
+      <textarea id="ta" placeholder="example.com&#10;10.20.30.0/27&#10;https://portal.example.com:8443&#10;vpn.example.com:500"></textarea>
       <div class="row" id="profiles">
         ${[["web", "Web 443/8443/4443/9443"], ["ssh", "SSH 22"], ["vpn", "VPN UDP 500"], ["mail", "E-post 25/587/465/993"], ["ldap", "LDAPS 636/3269"]]
         .map(([k, l]) => `<label class="chip ${k !== "ldap" ? "on" : ""}"><input type="checkbox" value="${k}" ${k !== "ldap" ? "checked" : ""}>${l}</label>`).join("")}
@@ -114,7 +114,7 @@ async function renderHome() {
   <div class="steps">
     <div class="step"><div class="n">1</div><h3>Legg inn mål</h3><p>Et internt domene, en IP-blokk eller enkeltverter. DNS-oppslag går mot dine egne navnetjenere, og målene begrenses av en allowlist.</p></div>
     <div class="step"><div class="n">2</div><h3>Vi håndtrykker med hver tjeneste</h3><p>TLS får tilbud om <span class="mono">X25519MLKEM768</span>, SSH-serverens KEXINIT leses (<span class="mono">mlkem768x25519-sha256</span>, <span class="mono">sntrup761x25519</span>), og IKEv2 får forslag med ML-KEM som ekstra nøkkelutveksling (RFC 9370).</p></div>
-    <div class="step"><div class="n">3</div><h3>Få beredskapsbildet</h3><p>Risikoscore over fem dimensjoner, funn med Cisco-kommandoer og en plan for 30, 90 og 365 dager. Eksporter til CSV, JSON eller som Footprints-sak.</p></div>
+    <div class="step"><div class="n">3</div><h3>Få beredskapsbildet</h3><p>Risikoscore over fem dimensjoner, funn med konfigurasjonseksempler for flere plattformer og en plan for 30, 90 og 365 dager. Eksporter til CSV, JSON eller som Footprints-sak.</p></div>
   </div>
 
   <h2 class="sec">Hva vurderingen svarer på</h2><p class="secsub" id="qsub">Seks spørsmål, besvart for nettet ditt i én skann.</p>
@@ -148,9 +148,9 @@ function faq() {
     ["Hva sjekker PQ-sjekk?", "Den finner web-, e-post-, VPN- og SSH-tjenester på målene du oppgir og sender hver av dem et lite sett standard klienthåndtrykk: ett per TLS-versjon og ett med post-kvante-grupper. For hver tjeneste registreres hvilken nøkkelutvekslingsgruppe serveren valgte, hvilke TLS-versjoner den godtar, og sertifikatet eller vertsnøkkelen den viser. For domener leses også DNSSEC og DKIM."],
     ["Når regnes en server som post-kvante-klar?", "Bare når den faktisk velger en hybrid nøkkelutveksling som kombinerer en klassisk algoritme med ML-KEM – for eksempel X25519MLKEM768 i TLS 1.3, mlkem768x25519-sha256 eller sntrup761x25519 i SSH, eller ML-KEM som ekstra nøkkelutveksling (ADDKE) i IKEv2. At serveren «kjenner» algoritmen holder ikke; den må velge den."],
     ["Er RSA eller ECC en sårbarhet?", "Ikke i dag. RSA- og ECC-nøkler regnes som overgangsrisiko, ikke som sårbarhet. Unntaket er svake varianter som RSA under 2048 bit, SHA-1-signaturer og utdaterte protokoller, som vises som aktuelle sårbarheter."],
-    ["Hva med Cisco-utstyret?", "IOS XE 26.1 og nyere støtter ML-KEM i IKEv2 («pqc mlkem768 optional» under ikev2-proposal), og RFC 8784 PPK finnes allerede på eldre versjoner som mellomløsning. SSH-vertsnøkler med «modulus 1024» og TLS 1.0 på WebUI er typiske funn på eldre bokser. Funnene har eksempelkommandoer du kan tilpasse."],
+    ["Hva med nettverksutstyr og IoT?", "Flere leverandører har innført ML-KEM i IKEv2 (RFC 9370), f.eks. Cisco IOS XE 26.1+ og strongSwan 6+, og RFC 8784 PPK finnes på mange eldre plattformer som mellomløsning. SSH-vertsnøkler med RSA 1024 og TLS 1.0 på administrasjonsgrensesnitt er typiske funn på eldre bokser og innebygde enheter. Funnene har konfigurasjonseksempler for flere plattformer som du kan tilpasse."],
     ["Belaster skannen systemene?", "Nei. Hver tjeneste får en håndfull håndtrykk, ingen innlogging, ingen exploits og ingen lasttesting. IKEv2-proben lager en halvåpen SA som responderen rydder bort etter vanlig timeout. Parallelliteten styres med SCAN_WORKERS."],
-    ["Hva kan ikke en nettverksskann se?", "Intern øst-vest-trafikk, IKEv1/Check Point-communities, RADIUS/TACACS+, MACsec, klientsiden, lagrede data, intern PKI og HSM. Disse listes i rapportens siste seksjon slik at de kan verifiseres fra innsiden."],
+    ["Hva kan ikke en nettverksskann se?", "Intern øst-vest-trafikk, IKEv1 og leverandørspesifikke VPN-tunneler, WireGuard, RADIUS/TACACS+, MACsec, klientsiden, lagrede data, intern PKI og HSM. Disse listes i rapportens siste seksjon slik at de kan verifiseres fra innsiden."],
     ["Hvorfor bygger dere ClientHello selv?", "Da trenger ikke skanneserveren OpenSSL 3.5 for å teste ML-KEM, og vi kan tilby nøyaktig de gruppene vi vil teste. Proben stopper etter ServerHello, som avslører valgt gruppe uten at håndtrykket fullføres."],
   ];
   return `<div class="faq">${q.map((x, i) => `<details ${i === 0 ? "open" : ""}><summary>${x[0]}</summary><p>${x[1]}</p></details>`).join("")}</div>`;
@@ -249,7 +249,7 @@ function renderReport(d) {
         <span class="ttl">${esc(f.title)}</span><span class="cnt">${f.count} ${f.count === 1 ? "treff" : "treff"}</span></summary>
         <div class="body">${f.detail ? `<p>${esc(f.detail)}</p>` : ""}<div class="tags">${f.targets.map(t => `<span class="tag">${esc(svcLabel(S, t))}</span>`).join("")}</div>
         <p><b>Tiltak:</b> ${esc(f.fix)} <span class="hint">· frist ${f.bucket} dager</span></p>
-        ${f.cisco ? `<pre class="cli"><button class="cp">Kopier</button>${esc(f.cisco)}</pre>` : ""}</div></details>`).join("") : `<div class="card muted">Ingen funn.</div>`}
+        ${(f.examples || (f.cisco ? [{ platform: "Cisco", config: f.cisco }] : [])).map(x => `<div class="hint" style="margin-top:8px">${esc(x.platform)}</div><pre class="cli"><button class="cp">Kopier</button>${esc(x.config)}</pre>`).join("")}</div></details>`).join("") : `<div class="card muted">Ingen funn.</div>`}
     </section>
 
     <section class="rs" id="s3"><h2><small>03</small>${sections[2]}</h2>

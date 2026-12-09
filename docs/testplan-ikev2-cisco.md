@@ -21,7 +21,7 @@ på enhet. Kontroller dem mot release notes for imaget dere kjører før testen.
 | S-B: Svitsj uten IPsec | 9200/9300 (ikke-X), 2960/3850 | Ingen IKEv2-terminering. UDP/500 skal være stengt |
 | SD-WAN | cEdge i SD-WAN-modus | Utenfor omfang (IKEv2 styres av vManage/Catalyst SD-WAN Manager) |
 
-Utenfor omfang: IKEv1, Check Point, klient-VPN (AnyConnect/Secure Client), GETVPN/GDOI.
+Utenfor omfang: IKEv1, andre leverandørers VPN (egne testplaner), klient-VPN (AnyConnect/Secure Client), GETVPN/GDOI.
 
 ## 2. Forutsetninger og sikkerhet
 
