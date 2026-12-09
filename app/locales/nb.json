@@ -1,0 +1,499 @@
+{
+  "_meta": {
+    "name": "Norsk (bokmål)",
+    "english_name": "Norwegian Bokmål",
+    "locale": "nb-NO",
+    "html_lang": "nb",
+    "fallback": null
+  },
+  "ui": {
+    "nav.new": "Ny skann",
+    "nav.history": "Historikk",
+    "nav.faq": "FAQ",
+    "nav.settings": "Innstillinger",
+    "foot": "PQ-sjekk · selvhostet · ingen data forlater serveren",
+    "title": "PQ-sjekk – Post-Quantum Readiness",
+    "band.low": "Lav risiko",
+    "band.medium": "Middels risiko",
+    "band.elevated": "Forhøyet risiko",
+    "band.high": "Høy risiko",
+    "state.hybrid": "Hybrid PQ",
+    "state.pq": "Ren PQ",
+    "state.classical": "Klassisk",
+    "state.draft": "Utkast-Kyber",
+    "state.unverifiable": "Ikke verifiserbar",
+    "chan.web": "Web",
+    "chan.mgmt": "Administrasjon",
+    "chan.mail": "E-post",
+    "chan.ssh": "SSH",
+    "chan.vpn": "VPN",
+    "chan.ldaps": "Katalog/AAA",
+    "chan.db": "Database",
+    "chan.iot": "IoT/OT",
+    "chan.voip": "VoIP/samhandling",
+    "chan.remote": "Fjerntilgang",
+    "chan.dns": "DNS",
+    "chan.file": "Filoverføring",
+    "prof.web": "Web",
+    "prof.mail": "E-post",
+    "prof.ssh": "SSH",
+    "prof.vpn": "VPN",
+    "prof.ldap": "Katalog/AAA",
+    "prof.db": "Database",
+    "prof.iot": "IoT/OT",
+    "prof.voip": "VoIP",
+    "prof.mgmt": "Nettverksstyring",
+    "prof.remote": "Fjerntilgang",
+    "prof.dns": "DNS-over-TLS",
+    "prof.file": "FTP/FTPS",
+    "kind.vuln": "Aktuell sårbarhet",
+    "kind.transition": "Overgangsrisiko",
+    "kind.info": "Info",
+    "kind.good": "På plass",
+    "dim.hygiene": "Dagens kryptohygiene",
+    "dimd.hygiene": "Utdatert TLS, svake nøkler og DKIM-problemer du kan fikse i dag.",
+    "dim.hndl": "Høst nå, dekrypter senere",
+    "dimd.hndl": "Hvilke langlivede kanaler som fortsatt bare bruker klassisk nøkkelutveksling.",
+    "dim.trust": "Tillitsankre (PKI)",
+    "dimd.trust": "Hvordan CA-er og sertifikatnøkler tåler et algoritmebytte.",
+    "dim.agility": "Kryptosmidighet",
+    "dimd.agility": "Om fornyelse er automatisert, så et nøkkelbytte tar dager – ikke måneder.",
+    "dim.vendor": "Leverandør og tredjepart",
+    "dimd.vendor": "Hvor PQ-støtten avhenger av leverandørens fastvare og veikart.",
+    "gauge.aria": "Score {s} av 100",
+    "gauge.of": "av 100",
+    "legend.title": "100 = høyest risiko",
+    "legend.low": "Lav 0–24",
+    "legend.medium": "Middels 25–49",
+    "legend.elevated": "Forhøyet 50–69",
+    "legend.high": "Høy 70–100",
+    "nodata": "Ingen data",
+    "hero.sub": "Se hvilke nettsider, servere, nettverksbokser, IoT-enheter og VPN-er<br>som forhandler hybrid post-kvante nøkkelutveksling",
+    "hero.target": "Mål",
+    "hero.scan": "Skann",
+    "trust.1": "Selvhostet",
+    "trust.2": "Web, e-post, VPN, SSH, databaser, IoT, VoIP m.m.",
+    "trust.3": "Ingen innlogging, ingen exploits",
+    "adv.summary": "Flere mål og innstillinger",
+    "adv.targets": "Mål (ett per linje: domene, vertsnavn, IP, CIDR, host:port eller URL)",
+    "adv.ports": "Ekstra porter",
+    "adv.discover": "Oppdag underdomener og MX",
+    "adv.name": "Navn",
+    "adv.optional": "valgfritt",
+    "hero.lead": "Vi finner tjenestene på målene dine, sender hver av dem et lite sett standard klienthåndtrykk og registrerer hvilken nøkkelutveksling serveren velger.",
+    "how.title": "Slik fungerer det",
+    "how.sub": "Tre steg. Alt skjer fra denne serveren, inne i ditt eget nett.",
+    "how.1t": "Legg inn mål",
+    "how.1": "Et domene, en IP-blokk eller enkeltverter. DNS-oppslag går mot navnetjenerne du har konfigurert, og målene begrenses av skannepolicyen.",
+    "how.2t": "Vi håndtrykker med hver tjeneste",
+    "how.2": "TLS (også via STARTTLS) får tilbud om <span class=\"mono\">X25519MLKEM768</span>, SSH-serverens KEXINIT leses (<span class=\"mono\">mlkem768x25519-sha256</span>, <span class=\"mono\">sntrup761x25519</span>), og IKEv2 får forslag med ML-KEM som ekstra nøkkelutveksling (RFC 9370).",
+    "how.3t": "Få beredskapsbildet",
+    "how.3": "Risikoscore over fem dimensjoner, funn med konfigurasjonseksempler for flere plattformer og en plan for 30, 90 og 365 dager. Eksporter til CSV, JSON eller som sak i ditt ITSM-system.",
+    "q.title": "Hva vurderingen svarer på",
+    "q.sub": "Seks spørsmål, besvart for nettet ditt i én skann.",
+    "q.last": "Siste skann: <b>{name}</b>",
+    "q.this": "Denne skannen",
+    "q.example": "Eksempel",
+    "unv.title": "Hva som ikke kan verifiseres",
+    "unv.desc": "Områdene en nettverksskann ikke ser, listet så du kan lukke dem internt.",
+    "unv.areas": "{n} områder",
+    "unv.pill": "Ikke verifiserbart utenfra",
+    "unv.short": "Ikke verifisert",
+    "hist.title": "Tidligere skann",
+    "hist.sub": "Lagret lokalt i SQLite på denne serveren.",
+    "loading": "Laster …",
+    "hist.none": "Ingen skann ennå.",
+    "hist.failed": "Feilet",
+    "services": "tjenester",
+    "faq.sub": "Svar på vanlige spørsmål om post-kvante-beredskap",
+    "faq.1q": "Hva sjekker PQ-sjekk?",
+    "faq.1a": "Den finner web-, e-post-, VPN-, SSH-, database-, IoT- og andre TLS-tjenester på målene du oppgir og sender hver av dem et lite sett standard klienthåndtrykk: ett per TLS-versjon og ett med post-kvante-grupper. For hver tjeneste registreres hvilken nøkkelutvekslingsgruppe serveren valgte, hvilke TLS-versjoner den godtar, og sertifikatet eller vertsnøkkelen den viser. For domener leses også DNSSEC og DKIM.",
+    "faq.2q": "Når regnes en server som post-kvante-klar?",
+    "faq.2a": "Bare når den faktisk velger en hybrid nøkkelutveksling som kombinerer en klassisk algoritme med ML-KEM – for eksempel X25519MLKEM768 i TLS 1.3, mlkem768x25519-sha256 eller sntrup761x25519 i SSH, eller ML-KEM som ekstra nøkkelutveksling (ADDKE) i IKEv2. At serveren «kjenner» algoritmen holder ikke; den må velge den.",
+    "faq.3q": "Er RSA eller ECC en sårbarhet?",
+    "faq.3a": "Ikke i dag. RSA- og ECC-nøkler regnes som overgangsrisiko, ikke som sårbarhet. Unntaket er svake varianter som RSA under 2048 bit, SHA-1-signaturer og utdaterte protokoller, som vises som aktuelle sårbarheter.",
+    "faq.4q": "Hva med nettverksutstyr og IoT?",
+    "faq.4a": "Flere leverandører har innført ML-KEM i IKEv2 (RFC 9370), f.eks. Cisco IOS XE 26.1+ og strongSwan 6+, og RFC 8784 PPK finnes på mange eldre plattformer som mellomløsning. SSH-vertsnøkler med RSA 1024 og TLS 1.0 på administrasjonsgrensesnitt er typiske funn på eldre bokser og innebygde enheter. Funnene har konfigurasjonseksempler for flere plattformer som du kan tilpasse.",
+    "faq.5q": "Belaster skannen systemene?",
+    "faq.5a": "Nei. Hver tjeneste får en håndfull håndtrykk, ingen innlogging, ingen exploits og ingen lasttesting. IKEv2-proben lager en halvåpen SA som responderen rydder bort etter vanlig timeout. Parallelliteten styres med SCAN_WORKERS.",
+    "faq.6q": "Hva kan ikke en nettverksskann se?",
+    "faq.6a": "Intern øst-vest-trafikk, IKEv1 og leverandørspesifikke VPN-tunneler, WireGuard, RADIUS/TACACS+, MACsec, klientsiden, lagrede data, intern PKI og HSM. Disse listes i rapportens siste seksjon slik at de kan verifiseres fra innsiden.",
+    "faq.7q": "Hvorfor bygger dere ClientHello selv?",
+    "faq.7a": "Da trenger ikke skanneserveren OpenSSL 3.5 for å teste ML-KEM, og vi kan tilby nøyaktig de gruppene vi vil teste. Proben stopper etter ServerHello, som avslører valgt gruppe uten at håndtrykket fullføres.",
+    "faq.8q": "Hvordan får jeg funnene inn i saksystemet vårt?",
+    "faq.8a": "Velg ITSM-system under Innstillinger (f.eks. ServiceNow, BMC Helix, Jira, TOPdesk eller FootPrints). Rapporten kan da kopiere en ferdig sak med én deloppgave per funn, eller laste ned en CSV for masseimport. Verktøyet lagrer ingen innlogging til saksystemet.",
+    "cfg.public": "Offentlig modus: alle offentlige adresser + ",
+    "cfg.private": "Privat modus: ",
+    "cfg.domains": "domener",
+    "cfg.max": "maks {n} verter per skann",
+    "scan.notfound": "Fant ikke skannet",
+    "back": "Tilbake",
+    "scan.failed": "Skannet feilet",
+    "scanning": "Skanner",
+    "ph.discover": "Oppdager",
+    "ph.ports": "Portsjekk",
+    "ph.probe": "Håndtrykk",
+    "ph.dns": "DNSSEC/DKIM",
+    "queued": "I kø …",
+    "starting": "Starter …",
+    "sec.1": "Sammendrag og score per dimensjon",
+    "sec.2": "Funn: sårbarheter og overgangsrisiko",
+    "sec.3": "Hvor risikoen sitter",
+    "sec.4": "Kryptografisk inventar",
+    "sec.5": "Eksponeringssignaler",
+    "sec.6": "Tiltaksplan mot offisielle frister",
+    "sec.7": "Hva vi ikke kan verifisere, og metode",
+    "r.kicker": "Post-Quantum Readiness-rapport",
+    "r.meta": "{n} tjenester av {c} kandidater · {s} s",
+    "r.ticket": "Kopier som sak",
+    "r.ticketcsv": "CSV for import",
+    "r.copied": "Kopiert ✓",
+    "r.print": "Skriv ut / PDF",
+    "r.rescan": "Skann på nytt",
+    "r.weighted": "Vektet over fem dimensjoner",
+    "r.weight": "vekt",
+    "r.kexall": "Nøkkelutveksling på alle {n} tjenester",
+    "r.chosen": "valgt av serveren",
+    "kpi.hybrid": "med hybrid PQ",
+    "kpi.vuln": "aktuelle sårbarheter",
+    "kpi.trans": "overgangsrisikoer",
+    "kpi.vendor": "leverandørbokser identifisert",
+    "hit": "treff",
+    "hits": "treff",
+    "fix": "Tiltak",
+    "due": "frist {n} dager",
+    "copy": "Kopier",
+    "copied": "Kopiert",
+    "nofindings": "Ingen funn.",
+    "flt.all": "Alle",
+    "flt.search": "Filtrer host/IP …",
+    "col.id": "ID",
+    "col.host": "Host",
+    "col.port": "Port",
+    "col.channel": "Kanal",
+    "col.state": "Tilstand",
+    "col.kex": "Nøkkelutveksling",
+    "col.tls": "TLS",
+    "col.key": "Nøkkel",
+    "col.vendor": "Leverandør",
+    "days": "{n} dager",
+    "deadlines": "Offisielle frister",
+    "skipped": "Hoppet over",
+    "method": "Metode",
+    "m.tls": "<b>TLS:</b> egenbygd ClientHello som tilbyr X25519MLKEM768, SecP384r1MLKEM1024, SecP256r1MLKEM768, ML-KEM og klassiske grupper, med gyldig ML-KEM-768-nøkkel i key_share. Gruppen i ServerHello/HelloRetryRequest avgjør. Separate prober for SSLv3 til TLS 1.3. Sertifikatkjeden hentes med et vanlig håndtrykk. STARTTLS brukes for SMTP, IMAP, POP3, FTP, LDAP, XMPP, PostgreSQL, MySQL og RDP.",
+    "m.ssh": "<b>SSH:</b> serverens KEXINIT leses ukryptert etter banner. Vertsnøkler hentes ved å fullføre nøkkelutvekslingen – uten innlogging.",
+    "m.ike": "<b>IKEv2:</b> IKE_SA_INIT med forslag som inneholder ADDKE1 = ML-KEM-768/1024 (RFC 9370, draft-ietf-ipsecme-ikev2-mlkem) og klassisk fallback. COOKIE og INVALID_KE_PAYLOAD håndteres. En egen probe sjekker om DH-gruppe 1/2/5 godtas.",
+    "m.score": "<b>Score:</b> 0–100 der 100 er høyest risiko. Vekter: hygiene 21 %, høst-nå-dekrypter-senere 40 % (vektet etter kanalverdi: VPN > database > SSH/fjerntilgang > admin/katalog/IoT > e-post > web), PKI 13 %, smidighet 13 %, leverandør 13 %.",
+    "d.hybrid": "Hybrid-probe",
+    "d.group": "gruppe",
+    "d.negotiated": "Forhandlet",
+    "d.server": "Server",
+    "d.weak": "Svake chiffer",
+    "d.banner": "Banner",
+    "d.hostkey": "Vertsnøkkelalg.",
+    "d.cipher": "Chiffer",
+    "d.ike": "IKE valgt",
+    "d.frag": "RFC 9242 / fragmentering",
+    "yes": "ja",
+    "no": "nei",
+    "d.weakacc": "Godtok svakt forslag",
+    "d.sub": "Delscore",
+    "d.chain": "Sertifikatkjede",
+    "d.lifetime": "d levetid",
+    "d.expired": "UTLØPT",
+    "d.left": "{n} d igjen",
+    "d.self": "selvsignert",
+    "mx.none": "Ingen tjenester.",
+    "mx.hint": "Rader er sortert etter kanalverdi: øverste rader veier tyngst i «høst nå, dekrypter senere».",
+    "inv.kex": "Nøkkelutvekslingsgrupper",
+    "inv.tls": "TLS-versjoner som godtas",
+    "inv.cert": "Sertifikatnøkler (blad)",
+    "inv.life": "Sertifikatlevetid",
+    "inv.sshkex": "SSH-nøkkelutveksling (tilbudt)",
+    "inv.sshhost": "SSH-vertsnøkler",
+    "inv.ike": "IKEv2 (valgt forslag)",
+    "inv.vendors": "Leverandører / plattform",
+    "inv.dns": "DNS: DNSSEC og DKIM",
+    "inv.unsigned": "ikke signert",
+    "inv.revoked": "tilbakekalt",
+    "inv.nodkim": "ingen kjente selektorer funnet",
+    "set.title": "Innstillinger",
+    "set.lang": "Språk",
+    "set.itsm": "Saksystem (ITSM)",
+    "set.itsmhint": "Brukes av «Kopier som sak» og «CSV for import» i rapporten.",
+    "set.profiles": "Standard skanneprofiler",
+    "set.save": "Lagre",
+    "set.cancel": "Avbryt",
+    "set.reset": "Tilbakestill",
+    "set.local": "Lagres i denne nettleseren. Serverens standard settes med DEFAULT_LANG og DEFAULT_ITSM i .env."
+  },
+  "report": {
+    "dim": {
+      "hygiene": "Dagens kryptohygiene",
+      "hndl": "Høst nå, dekrypter senere",
+      "trust": "Tillitsankre (PKI)",
+      "agility": "Kryptosmidighet",
+      "vendor": "Leverandør og tredjepart"
+    },
+    "help": {
+      "hygiene": "Utdatert TLS, svake nøkler, SSH/IKE-algoritmer og DKIM du kan fikse i dag.",
+      "hndl": "Hvilke langlivede kanaler som fortsatt bare bruker klassisk nøkkelutveksling.",
+      "trust": "Hvordan CA-er, sertifikater og vertsnøkler tåler et algoritmebytte.",
+      "agility": "Om fornyelse er automatisert, slik at et nøkkelbytte tar dager, ikke måneder.",
+      "vendor": "Hvor PQ-støtten avhenger av leverandørens fastvare og veikart."
+    },
+    "band": {
+      "low": "Lav risiko",
+      "medium": "Middels risiko",
+      "elevated": "Forhøyet risiko",
+      "high": "Høy risiko"
+    },
+    "unknown_vendor": "Ukjent/egen",
+    "silent": "{n} tjenester svarte ikke på probe",
+    "deadlines": [
+      {
+        "when": "Nå",
+        "who": "NSM (Norge)",
+        "what": "Start overgangen til kvantesikker kryptografi umiddelbart; nasjonalt veikart er varslet."
+      },
+      {
+        "when": "2026",
+        "who": "NSA (PP-26-4956)",
+        "what": "Inventar, TLS 1.3, PQC-CA, oppgraderinger og mitigeringsplan for det som ikke kan oppgraderes."
+      },
+      {
+        "when": "2026",
+        "who": "EU (koordinert PQC-veikart)",
+        "what": "Alle medlemsland skal ha startet overgangen og laget nasjonale planer innen utgangen av 2026."
+      },
+      {
+        "when": "2030",
+        "who": "EU",
+        "what": "Høyrisiko-bruk (kritisk infrastruktur) skal være over på PQC innen utgangen av 2030."
+      },
+      {
+        "when": "2030",
+        "who": "NSA CNSA 2.0",
+        "what": "Nettverksutstyr (VPN, rutere) skal bruke CNSA 2.0 eksklusivt; foretrukket fra 2026."
+      },
+      {
+        "when": "2033",
+        "who": "NSA CNSA 2.0",
+        "what": "Webservere/nettlesere og sky: eksklusivt CNSA 2.0."
+      },
+      {
+        "when": "2035",
+        "who": "EU / NIST",
+        "what": "Så mange systemer som mulig PQ; NIST faser ut RSA/ECC (IR 8547)."
+      }
+    ],
+    "baseline": {
+      "30": [
+        "Eksporter kryptoinventaret fra denne rapporten og registrer det som sak i sakssystemet (ITSM)."
+      ],
+      "90": [
+        "Lag oppgraderingsplan for VPN-, ruter-, brannmur- og IoT-plattformer til versjoner med ML-KEM."
+      ],
+      "365": [
+        "Plan for ML-DSA i intern PKI (CA-hierarki, HSM, klientstøtte).",
+        "Gå fra «optional» til «required» PQ på kanaler der alle motparter støtter det."
+      ]
+    },
+    "unverifiable": [
+      {
+        "area": "Øst-vest-trafikk og interne integrasjoner",
+        "how": "Pakkefangst/flytlogger, applikasjonskonfigurasjon"
+      },
+      {
+        "area": "Site-to-site-VPN med IKEv1 eller leverandørspesifikke tunneler",
+        "how": "Brannmur- og VPN-konfigurasjon"
+      },
+      {
+        "area": "WireGuard, QUIC/HTTP3, CoAP/DTLS",
+        "how": "Svarer ikke på ukjente håndtrykk; sjekk versjon og konfigurasjon"
+      },
+      {
+        "area": "RADIUS/TACACS+, SNMPv3, syslog uten TLS",
+        "how": "AAA- og nettverkskonfigurasjon"
+      },
+      {
+        "area": "MACsec, Wi-Fi (WPA3), Bluetooth og WAN-kryptering (SD-WAN)",
+        "how": "Nettverkskontroller / SD-WAN-styring"
+      },
+      {
+        "area": "Klientsiden (nettlesere, VPN-klienter, Java/.NET, IoT-fastvare)",
+        "how": "Versjonsinventar via MDM/endepunktstyring"
+      },
+      {
+        "area": "Lagrede data, sikkerhetskopier og arkiv",
+        "how": "Krypteringsnøkler og algoritmer i lagrings-/backup-løsning"
+      },
+      {
+        "area": "Intern PKI, HSM og kode-/fastvaresignering",
+        "how": "CA-oppsett, nøkkelalgoritmer, levetid på rot-CA"
+      },
+      {
+        "area": "Autentisering i IKEv2 (sertifikat/PSK)",
+        "how": "Proben ser bare nøkkelutvekslingen, ikke AUTH"
+      }
+    ]
+  },
+  "findings": {
+    "sslv3": {
+      "title": "SSLv3 er aktivert",
+      "detail": "SSLv3 er knekt (POODLE) og skal ikke være tilgjengelig.",
+      "fix": "Slå av SSLv3 på tjenesten eller lastbalansereren."
+    },
+    "legacy_tls": {
+      "title": "TLS 1.0/1.1 er fortsatt aktivert",
+      "detail": "Utfaset protokoll (RFC 8996). Gir nedgraderingsmuligheter og svake chifferkombinasjoner.",
+      "fix": "Krev minst TLS 1.2, helst TLS 1.3."
+    },
+    "weak_cipher": {
+      "title": "3DES/RC4 godtas",
+      "detail": "Svake symmetriske chiffer (Sweet32/RC4-angrep).",
+      "fix": "Fjern 3DES og RC4 fra chifferlisten."
+    },
+    "rsa_kx": {
+      "title": "RSA-nøkkeltransport uten forward secrecy",
+      "detail": "Opptak av trafikken kan dekrypteres med serverens private nøkkel, i dag og ikke bare med kvantedatamaskin.",
+      "fix": "Tillat bare ECDHE/DHE-chiffer (og TLS 1.3)."
+    },
+    "weak_rsa": {
+      "title": "RSA-nøkkel under 2048 bit",
+      "detail": "Sertifikat eller SSH-vertsnøkkel bruker RSA under 2048 bit. Typisk for eldre nettverksutstyr og innebygde enheter.",
+      "fix": "Generer ny nøkkel (RSA 3072+ eller ECDSA P-384) og bytt sertifikat eller vertsnøkkel."
+    },
+    "sha1_cert": {
+      "title": "Sertifikat signert med SHA-1/MD5",
+      "detail": "Kollisjonssårbar signaturalgoritme.",
+      "fix": "Utsted nytt sertifikat med SHA-256 eller bedre."
+    },
+    "expired": {
+      "title": "Utløpt sertifikat",
+      "detail": "Brukere lærer seg å klikke forbi advarsler.",
+      "fix": "Forny sertifikatet og innfør automatisk fornyelse (ACME/SCEP/EST)."
+    },
+    "ssh_weak_kex": {
+      "title": "SSH: svak nøkkelutveksling (SHA-1 / DH-gruppe 1)",
+      "detail": "diffie-hellman-group1-sha1 / group14-sha1 / group-exchange-sha1 er tilbudt.",
+      "fix": "Fjern SHA-1-baserte KEX-algoritmer."
+    },
+    "ssh_weak_enc": {
+      "title": "SSH: 3DES/arcfour/blowfish tilbudt",
+      "detail": "Svake chiffer på administrasjonskanalen.",
+      "fix": "Tillat bare AES-GCM, AES-CTR eller ChaCha20."
+    },
+    "ssh_cbc_mac": {
+      "title": "SSH: CBC-chiffer eller svake MAC (SHA-1/64-bit)",
+      "detail": "Ikke akutt, men bør ryddes bort.",
+      "fix": "Fjern *-cbc og hmac-sha1/umac-64."
+    },
+    "ssh_hostkey_alg": {
+      "title": "SSH: ssh-rsa (SHA-1) eller ssh-dss vertsnøkkelalgoritme tilbudt",
+      "detail": "Signaturer med SHA-1/DSA godtas.",
+      "fix": "Tillat rsa-sha2-512/256, ECDSA eller Ed25519."
+    },
+    "ike_weak": {
+      "title": "IKEv2 godtar svake DH-grupper (1/2/5) eller 3DES/SHA-1",
+      "detail": "Responderen aksepterte et forslag med svak gruppe.",
+      "fix": "Begrens IKEv2-forslag til gruppe 19/20/21 og AES-GCM."
+    },
+    "dkim_1024": {
+      "title": "DKIM-nøkkel på 1024 bit",
+      "detail": "Faktorering av 1024-bit RSA er innen rekkevidde for godt finansierte angripere.",
+      "fix": "Roter DKIM til 2048-bit RSA (eventuelt Ed25519 i tillegg)."
+    },
+    "dnssec_sha1": {
+      "title": "DNSSEC med RSASHA1",
+      "detail": "SHA-1-basert DNSSEC-algoritme.",
+      "fix": "Rull algoritmen til ECDSAP256SHA256 (13)."
+    },
+    "no_hybrid_high": {
+      "title": "Høyverdikanaler uten hybrid PQ-nøkkelutveksling",
+      "detail": "VPN, SSH, e-post, katalog, databaser, IoT og administrasjonsgrensesnitt bruker bare klassisk nøkkelutveksling og er utsatt for «høst nå, dekrypter senere».",
+      "fix": "Oppgrader til versjoner med ML-KEM: IKEv2 med RFC 9370 (f.eks. IOS XE 26.1+, strongSwan 6+), OpenSSH 9.9+/10 og OpenSSL 3.5+. Bruk RFC 8784 PPK på site-to-site-VPN i mellomtiden."
+    },
+    "no_hybrid_web": {
+      "title": "Webtjenester uten X25519MLKEM768",
+      "detail": "Moderne nettlesere tilbyr hybrid som standard, men serveren velger klassisk.",
+      "fix": "Oppgrader til OpenSSL 3.5+ eller en BoringSSL-basert proxy, eller terminer TLS i en lastbalanserer med PQ-støtte."
+    },
+    "no_tls13": {
+      "title": "TLS 1.3 mangler",
+      "detail": "Hybrid nøkkelutveksling i TLS krever TLS 1.3.",
+      "fix": "Aktiver TLS 1.3 før PQ kan slås på."
+    },
+    "ike_no_intermediate": {
+      "title": "IKEv2 uten IKE_INTERMEDIATE (RFC 9242)",
+      "detail": "Uten RFC 9242/9370 kan ikke ML-KEM legges til som ekstra nøkkelutveksling.",
+      "fix": "Oppgrader VPN-plattformen til en versjon med RFC 9242/9370 og ML-KEM, eller avklar leverandørens veikart."
+    },
+    "long_lifetime": {
+      "title": "Lang sertifikatlevetid (over 398 dager)",
+      "detail": "Tyder på manuell fornyelse. Bytte til ML-DSA blir tungt når hver fornyelse er manuell.",
+      "fix": "Innfør automatisert utrulling (ACME, SCEP/EST eller MDM)."
+    },
+    "self_signed": {
+      "title": "Selvsignerte sertifikater",
+      "detail": "Ingen sentral CA å rotere fra; hver enhet må håndteres for seg.",
+      "fix": "Utsted fra en intern CA slik at algoritmebytte kan styres sentralt."
+    },
+    "draft_kyber": {
+      "title": "Utkast-Kyber (X25519Kyber768Draft00)",
+      "detail": "Pre-standard gruppe som nettlesere har fjernet.",
+      "fix": "Bytt til X25519MLKEM768."
+    },
+    "expiring": {
+      "title": "Sertifikat utløper innen 30 dager",
+      "detail": "",
+      "fix": "Forny i tide."
+    },
+    "unverifiable": {
+      "title": "Tjenester som ikke kunne verifiseres",
+      "detail": "Svarte ikke på håndtrykket, krevde kjent motpart, eller avviste alle forslag.",
+      "fix": "Verifiser fra innsiden: konfigurasjonsgjennomgang og enhetens egne statuskommandoer."
+    },
+    "hybrid_ok": {
+      "title": "Hybrid PQ-nøkkelutveksling er på plass",
+      "detail": "Disse tjenestene forhandlet fram en hybrid (klassisk + ML-KEM/sntrup) nøkkelutveksling.",
+      "fix": "Behold, og vurder å kreve PQ («required») når alle klienter støtter det."
+    }
+  },
+  "itsm": {
+    "title_prefix": "TITTEL",
+    "title": "PQC-beredskap – {name} – score {score}/100 ({band})",
+    "scanned": "Skannet: {when} UTC – {n} tjenester",
+    "dims": "Score per dimensjon",
+    "weight": "vekt",
+    "subtasks": "Deloppgaver",
+    "due": "frist",
+    "days": "dager",
+    "affected": "Berørt",
+    "fix": "Tiltak",
+    "example": "Eksempel",
+    "priority": "Prioritet",
+    "none": "Ingen funn som krever tiltak.",
+    "kind": {
+      "vuln": "Aktuell sårbarhet",
+      "transition": "Overgangsrisiko",
+      "info": "Info"
+    },
+    "source": "Generert av PQ-sjekk (selvhostet)."
+  },
+  "csv": {
+    "services": [
+      "id",
+      "host",
+      "ip",
+      "port",
+      "kanal",
+      "tilstand",
+      "nøkkelutveksling",
+      "tls1.3",
+      "leverandør",
+      "sertifikatnøkkel",
+      "utløper"
+    ]
+  }
+}

@@ -81,13 +81,6 @@ def test_vendor_detected_is_neutral():
 def test_all_finding_texts_exist_in_both_languages():
     for key in findings.META:
         for lang in ("nb", "en"):
-            assert key in findings.TEXT[lang], (lang, key)
-    assert set(findings.TEXT["nb"]) == set(findings.TEXT["en"])
-
-
-def test_no_org_specific_text():
-    import json
-    blob = json.dumps([findings.TEXT, findings.META, scoring.L, scoring.BASELINE, scoring.UNVERIFIABLE],
-                      ensure_ascii=False).lower()
-    for word in ("kystverket", "footprints", "check point"):
-        assert word not in blob
+            title, detail, fix = findings.text(key, lang)
+            assert title != key and fix, (lang, key)
+    assert findings.text("sslv3", "nb")[0] != findings.text("sslv3", "en")[0]

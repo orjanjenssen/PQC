@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import itsm
+from . import i18n, itsm
 from .scanner import engine, scoring
 
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
@@ -28,9 +28,8 @@ STATIC = Path(__file__).parent / "static"
 USER = os.environ.get("PQ_USER", "")
 PASS = os.environ.get("PQ_PASS", "")
 MAX_PARALLEL = int(os.environ.get("MAX_PARALLEL_SCANS", "2"))
-LANGS = ("nb", "en")
-DEFAULT_LANG = os.environ.get("DEFAULT_LANG", "nb").strip().lower()
-DEFAULT_LANG = DEFAULT_LANG if DEFAULT_LANG in LANGS else "nb"
+DEFAULT_LANG = os.environ.get("DEFAULT_LANG", i18n.REFERENCE).strip()
+DEFAULT_LANG = DEFAULT_LANG if i18n.supported(DEFAULT_LANG) else i18n.REFERENCE
 DEFAULT_ITSM = os.environ.get("DEFAULT_ITSM", itsm.DEFAULT).strip().lower()
 DEFAULT_ITSM = DEFAULT_ITSM if DEFAULT_ITSM in itsm.SYSTEMS else itsm.DEFAULT
 
@@ -133,8 +132,8 @@ def list_scans():
 def _lang(lang: str | None) -> str:
     if lang is None or lang == "":
         return DEFAULT_LANG
-    if lang not in LANGS:
-        raise HTTPException(400, f"lang må være en av {', '.join(LANGS)}")
+    if not i18n.supported(lang):
+        raise HTTPException(400, f"lang må være en av {', '.join(i18n.available())}")
     return lang
 
 
@@ -152,7 +151,7 @@ def _load(sid: str) -> dict:
 def _localize(d: dict, lang: str) -> dict:
     """Regner analysen på nytt fra rådata når ønsket språk avviker fra det som er lagret."""
     res = d.get("result")
-    if not res or (res.get("analysis") or {}).get("lang", "nb") == lang:
+    if not res or (res.get("analysis") or {}).get("lang", i18n.REFERENCE) == lang:
         return d
     raw = copy.deepcopy({k: v for k, v in res.items() if k != "analysis"})
     try:
@@ -191,12 +190,6 @@ def export_json(sid: str, lang: str | None = None):
     return JSONResponse(d, headers={"Content-Disposition": f'attachment; filename="pqsjekk-{sid}.json"'})
 
 
-CSV_HEADER = {
-    "nb": ["id", "host", "ip", "port", "kanal", "tilstand", "nøkkelutveksling", "tls1.3", "leverandør",
-           "sertifikatnøkkel", "utløper"],
-    "en": ["id", "host", "ip", "port", "channel", "state", "key_exchange", "tls1.3", "vendor",
-           "certificate_key", "expires"],
-}
 
 
 @app.get("/api/scans/{sid}/services.csv")
@@ -210,7 +203,7 @@ def export_csv(sid: str, lang: str | None = None):
                      s.get("kex_group") or "", s.get("versions", {}).get("TLS 1.3", ""),
                      s.get("vendor_detected") or "", leaf.get("key", {}).get("label", ""),
                      (leaf.get("not_after") or "")[:10]])
-    return Response(itsm.write_csv(CSV_HEADER[lg], rows, delimiter=";"), media_type="text/csv; charset=utf-8",
+    return Response(itsm.write_csv(i18n.section(lg, "csv")["services"], rows, delimiter=";"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="pqsjekk-{sid}.csv"'})
 
 
@@ -248,8 +241,17 @@ def config():
     return {"allow": pol["allow"], "allow_domains": pol["allow_domains"], "mode": pol["mode"],
             "auth": bool(USER), "max_hosts": engine.MAX_HOSTS,
             "profiles": {k: sorted(v) for k, v in engine.PROFILES.items()},
-            "default_profiles": list(engine.DEFAULT_PROFILES), "langs": list(LANGS),
+            "default_profiles": list(engine.DEFAULT_PROFILES), "langs": i18n.available(),
+            "languages": [i18n.meta(c) for c in i18n.available()],
             "default_lang": DEFAULT_LANG, "itsm": itsm.systems(), "default_itsm": DEFAULT_ITSM}
+
+
+@app.get("/api/i18n/{lang}")
+def ui_strings(lang: str):
+    """UI-tekster for ett språk, med manglende nøkler fylt fra fallback-kjeden."""
+    if not i18n.supported(lang):
+        raise HTTPException(404, "Ukjent språk")
+    return {"meta": i18n.meta(lang), "ui": i18n.section(lang, "ui")}
 
 
 @app.get("/healthz")

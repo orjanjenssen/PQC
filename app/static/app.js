@@ -11,13 +11,20 @@ const SETTINGS_KEY = "pqsjekk.settings";
 let CFG = null; // /api/config
 const loadSettings = () => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") || {}; } catch { return {}; } };
 let SET = loadSettings();
-const LANG = () => (SET.lang && I18N[SET.lang]) ? SET.lang : (CFG?.default_lang && I18N[CFG.default_lang] ? CFG.default_lang : "nb");
-const LOCALE = () => LANG() === "en" ? "en-GB" : "nb-NO";
+/* Tekstene hentes fra serverens språkfil (app/locales/<kode>.json) via /api/i18n/<kode>. */
+let STR = {}, META = { code: "nb", locale: "nb-NO", html_lang: "nb" };
+const LANGS = () => CFG?.langs || ["nb"];
+const LANG = () => LANGS().includes(SET.lang) ? SET.lang : (CFG?.default_lang || "nb");
+const LOCALE = () => META.locale || LANG();
+async function loadStrings() {
+  try { const r = await api(`/api/i18n/${encodeURIComponent(LANG())}`); STR = r.ui || {}; META = r.meta || META; }
+  catch { /* beholder forrige tekster; t() viser nøkkelen hvis ingenting er lastet */ }
+}
 const ITSM = () => SET.itsm || CFG?.default_itsm || "generic";
 const defaultProfiles = () => Array.isArray(SET.profiles) && SET.profiles.length ? SET.profiles : (CFG?.default_profiles || ["web", "ssh", "vpn", "mail"]);
 /* t(key, vars): tekst fra i18n.js. Verdiene i vars settes inn uendret – escape med esc() før de sendes inn. */
 function t(key, vars) {
-  let v = I18N[LANG()]?.[key] ?? I18N.nb[key] ?? key;
+  let v = STR[key] ?? key;
   if (vars) for (const [k, x] of Object.entries(vars)) v = v.split(`{${k}}`).join(String(x));
   return v;
 }
@@ -29,8 +36,8 @@ const BAND_LABEL = b => t("band." + b);
 const STATE_COLOR = { hybrid: "var(--hybrid)", pq: "var(--hybrid)", classical: "var(--classical)", draft: "var(--draft)", unverifiable: "var(--unver)" };
 const stateLabel = k => t("state." + k);
 const PROFILE_KEYS = ["web", "mail", "ssh", "vpn", "ldap", "db", "iot", "voip", "mgmt", "remote", "dns", "file"];
-const chanLabel = c => I18N.nb["chan." + c] ? t("chan." + c) : c;
-const profLabel = p => I18N.nb["prof." + p] ? t("prof." + p) : p;
+const chanLabel = c => STR["chan." + c] ?? c;
+const profLabel = p => STR["prof." + p] ?? p;
 const DIMS = [["hygiene", "◎"], ["hndl", "⏱"], ["trust", "⚿"], ["agility", "↻"], ["vendor", "▦"]];
 
 /* ------------------------------------------------------------ prikk-gauge */
@@ -402,17 +409,17 @@ function inventoryHtml(I) {
 
 /* ------------------------------------------------------------ innstillinger */
 function applyChrome() {
-  document.documentElement.lang = LANG() === "en" ? "en" : "no";
+  document.documentElement.lang = META.html_lang || LANG();
   document.title = t("title");
   $$("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
 }
 function openSettings() {
   const dlg = $("#settings");
-  const langs = CFG?.langs || ["nb", "en"];
+  const langs = CFG?.languages || LANGS().map(c => ({ code: c, name: c }));
   const systems = CFG?.itsm || [{ id: "generic", label: "Generic" }];
   dlg.innerHTML = `<form method="dialog" class="setform">
     <h2>${t("set.title")}</h2>
-    <label>${t("set.lang")} <select class="inp" id="s-lang">${langs.map(l => `<option value="${esc(l)}" ${l === LANG() ? "selected" : ""}>${l === "en" ? "English" : "Norsk (bokmål)"}</option>`).join("")}</select></label>
+    <label>${t("set.lang")} <select class="inp" id="s-lang">${langs.map(l => `<option value="${esc(l.code)}" ${l.code === LANG() ? "selected" : ""}>${esc(l.name)}${l.completeness != null && l.completeness < 100 ? ` (${l.completeness} %)` : ""}</option>`).join("")}</select></label>
     <label>${t("set.itsm")} <select class="inp" id="s-itsm">${systems.map(x => `<option value="${esc(x.id)}" ${x.id === ITSM() ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>
     <div class="hint">${t("set.itsmhint")}</div>
     <label>${t("set.profiles")}</label><div class="row" id="s-prof">${profileChips(CFG?.profiles || null)}</div>
@@ -429,9 +436,9 @@ function openSettings() {
     } else if (dlg.returnValue === "reset") SET = {};
     else return;
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SET)); } catch { /* privat modus */ }
-    route();
+    loadStrings().then(route);
   };
   dlg.showModal();
 }
 
-api("/api/config").then(c => { CFG = c; }).catch(() => { }).finally(route);
+api("/api/config").then(c => { CFG = c; }).catch(() => { }).then(loadStrings).finally(route);

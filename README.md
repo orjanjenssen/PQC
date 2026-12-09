@@ -86,8 +86,12 @@ Domener med «Oppdag underdomener og MX» slås opp mot ordliste + MX via intern
 Eksport: CSV, JSON, utskrift/PDF og **sak til valgt ITSM-system** (hovedsak + deloppgave per funn
 med prioritet, frist og konfigurasjonseksempler), enten som tekst til utklippstavlen eller CSV for masseimport.
 
-**Innstillinger** (lenke øverst til høyre, lagres i nettleseren): språk (norsk/engelsk), saksystem og
+**Innstillinger** (lenke øverst til høyre, lagres i nettleseren): språk, saksystem og
 standard skanneprofiler. Serverens standard settes med `DEFAULT_LANG` og `DEFAULT_ITSM` i `.env`.
+
+**Språk:** én fil per språk i `app/locales/` (i dag `nb.json` og `en.json`). Et nytt språk (svensk, dansk, …)
+legges til ved å kopiere en fil og oversette den. Delvis oversatte språk fungerer, fordi tekster som mangler,
+hentes fra fallback-språket. Se [docs/sprak.md](docs/sprak.md).
 
 | Saksystem (`system=`) | Tekstformat | CSV-import |
 |---|---|---|

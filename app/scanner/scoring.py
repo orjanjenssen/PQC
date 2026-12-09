@@ -4,38 +4,16 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
+from .. import i18n
 from . import findings as FD
 from . import vendors
 
 WEIGHTS = {"hygiene": 0.21, "hndl": 0.40, "trust": 0.13, "agility": 0.13, "vendor": 0.13}
-L = {
-    "nb": {
-        "dim": {"hygiene": "Dagens kryptohygiene", "hndl": "Høst nå, dekrypter senere", "trust": "Tillitsankre (PKI)",
-                "agility": "Kryptosmidighet", "vendor": "Leverandør og tredjepart"},
-        "help": {"hygiene": "Utdatert TLS, svake nøkler, SSH/IKE-algoritmer og DKIM du kan fikse i dag.",
-                 "hndl": "Hvilke langlivede kanaler som fortsatt bare bruker klassisk nøkkelutveksling.",
-                 "trust": "Hvordan CA-er, sertifikater og vertsnøkler tåler et algoritmebytte.",
-                 "agility": "Om fornyelse er automatisert, slik at et nøkkelbytte tar dager, ikke måneder.",
-                 "vendor": "Hvor PQ-støtten avhenger av leverandørens fastvare og veikart."},
-        "band": {"low": "Lav risiko", "medium": "Middels risiko", "elevated": "Forhøyet risiko", "high": "Høy risiko"},
-        "unknown_vendor": "Ukjent/egen",
-    },
-    "en": {
-        "dim": {"hygiene": "Current crypto hygiene", "hndl": "Harvest now, decrypt later", "trust": "Trust anchors (PKI)",
-                "agility": "Crypto agility", "vendor": "Vendor and third party"},
-        "help": {"hygiene": "Outdated TLS, weak keys, SSH/IKE algorithms and DKIM you can fix today.",
-                 "hndl": "Which long-lived channels still use classical key exchange only.",
-                 "trust": "How CAs, certificates and host keys cope with an algorithm change.",
-                 "agility": "Whether renewal is automated so a key change takes days, not months.",
-                 "vendor": "Where PQ support depends on vendor firmware and roadmaps."},
-        "band": {"low": "Low risk", "medium": "Medium risk", "elevated": "Elevated risk", "high": "High risk"},
-        "unknown_vendor": "Unknown/own",
-    },
-}
 
 
 def _l(lang: str) -> dict:
-    return L.get(lang, L["nb"])
+    """Rapporttekster fra språkfilen (seksjon «report»), med fallback til referansespråket."""
+    return i18n.section(lang, "report")
 
 
 # Kanalverdi i «høst nå, dekrypter senere»: hvor lenge dataene typisk må være hemmelige
@@ -237,7 +215,7 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
     counts = Counter(s.get("kex_state", "unverifiable") for s in services)
     T = _l(lang)
     return {
-        "lang": lang if lang in L else "nb",
+        "lang": lang if i18n.supported(lang) else i18n.REFERENCE,
         "score": total, "band": band(total, lang),
         "dimensions": [{"key": k, "label": T["dim"][k], "help": T["help"][k], "score": dims[k],
                         "weight": int(WEIGHTS[k] * 100), "band": band(dims[k], lang)} for k in WEIGHTS],
@@ -248,7 +226,7 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
         "inventory": inventory(services, dinfo, lang),
         "plan": plan(findings, today, lang),
         "unverifiable": unverifiable(services, dinfo, lang),
-        "deadlines": DEADLINES.get(lang, DEADLINES["nb"]),
+        "deadlines": _l(lang).get("deadlines", []),
     }
 
 
@@ -314,81 +292,21 @@ def inventory(services, dinfo, lang: str = "nb") -> dict:
     return out
 
 
-DEADLINES = {
-    "nb": [
-        {"when": "Nå", "who": "NSM (Norge)", "what": "Start overgangen til kvantesikker kryptografi umiddelbart; nasjonalt veikart er varslet."},
-        {"when": "2026", "who": "NSA (PP-26-4956)", "what": "Inventar, TLS 1.3, PQC-CA, oppgraderinger og mitigeringsplan for det som ikke kan oppgraderes."},
-        {"when": "2026", "who": "EU (koordinert PQC-veikart)", "what": "Alle medlemsland skal ha startet overgangen og laget nasjonale planer innen utgangen av 2026."},
-        {"when": "2030", "who": "EU", "what": "Høyrisiko-bruk (kritisk infrastruktur) skal være over på PQC innen utgangen av 2030."},
-        {"when": "2030", "who": "NSA CNSA 2.0", "what": "Nettverksutstyr (VPN, rutere) skal bruke CNSA 2.0 eksklusivt; foretrukket fra 2026."},
-        {"when": "2033", "who": "NSA CNSA 2.0", "what": "Webservere/nettlesere og sky: eksklusivt CNSA 2.0."},
-        {"when": "2035", "who": "EU / NIST", "what": "Så mange systemer som mulig PQ; NIST faser ut RSA/ECC (IR 8547)."},
-    ],
-    "en": [
-        {"when": "Now", "who": "NSM (Norway)", "what": "Start the move to quantum-safe cryptography immediately; a national roadmap is announced."},
-        {"when": "2026", "who": "NSA (PP-26-4956)", "what": "Inventory, TLS 1.3, PQC CAs, upgrades and a mitigation plan for what cannot be upgraded."},
-        {"when": "2026", "who": "EU (coordinated PQC roadmap)", "what": "All member states start the transition and have national plans by end of 2026."},
-        {"when": "2030", "who": "EU", "what": "High-risk use cases (critical infrastructure) on PQC by end of 2030."},
-        {"when": "2030", "who": "NSA CNSA 2.0", "what": "Networking equipment (VPN, routers) exclusively CNSA 2.0; preferred from 2026."},
-        {"when": "2033", "who": "NSA CNSA 2.0", "what": "Web servers/browsers and cloud: exclusively CNSA 2.0."},
-        {"when": "2035", "who": "EU / NIST", "what": "As many systems as feasible on PQ; NIST deprecates RSA/ECC (IR 8547)."},
-    ],
-}
-
-BASELINE = {
-    "nb": {30: ["Eksporter kryptoinventaret fra denne rapporten og registrer det som sak i sakssystemet (ITSM)."],
-           90: ["Lag oppgraderingsplan for VPN-, ruter-, brannmur- og IoT-plattformer til versjoner med ML-KEM."],
-           365: ["Plan for ML-DSA i intern PKI (CA-hierarki, HSM, klientstøtte).",
-                 "Gå fra «optional» til «required» PQ på kanaler der alle motparter støtter det."]},
-    "en": {30: ["Export the crypto inventory from this report and register it as a ticket in your ITSM system."],
-           90: ["Plan upgrades of VPN, router, firewall and IoT platforms to versions with ML-KEM."],
-           365: ["Plan ML-DSA in the internal PKI (CA hierarchy, HSM, client support).",
-                 "Move from optional to required PQ on channels where all peers support it."]},
-}
-
-
 def plan(findings, today: date, lang: str = "nb") -> list[dict]:
     buckets = {30: [], 90: [], 365: []}
     for f in findings:
         if f["kind"] == "good":
             continue
         buckets[f["bucket"]].append({"id": f["id"], "title": f["title"], "fix": f["fix"], "count": f["count"]})
-    base = BASELINE.get(lang, BASELINE["nb"])
-    return [{"days": d, "due": (today + timedelta(days=d)).isoformat(), "items": buckets[d], "baseline": base[d]}
+    base = {int(k): v for k, v in _l(lang).get("baseline", {}).items()}
+    return [{"days": d, "due": (today + timedelta(days=d)).isoformat(), "items": buckets[d], "baseline": base.get(d, [])}
             for d in (30, 90, 365)]
 
 
-UNVERIFIABLE = {
-    "nb": [
-        ("Øst-vest-trafikk og interne integrasjoner", "Pakkefangst/flytlogger, applikasjonskonfigurasjon"),
-        ("Site-to-site-VPN med IKEv1 eller leverandørspesifikke tunneler", "Brannmur- og VPN-konfigurasjon"),
-        ("WireGuard, QUIC/HTTP3, CoAP/DTLS", "Svarer ikke på ukjente håndtrykk; sjekk versjon og konfigurasjon"),
-        ("RADIUS/TACACS+, SNMPv3, syslog uten TLS", "AAA- og nettverkskonfigurasjon"),
-        ("MACsec, Wi-Fi (WPA3), Bluetooth og WAN-kryptering (SD-WAN)", "Nettverkskontroller / SD-WAN-styring"),
-        ("Klientsiden (nettlesere, VPN-klienter, Java/.NET, IoT-fastvare)", "Versjonsinventar via MDM/endepunktstyring"),
-        ("Lagrede data, sikkerhetskopier og arkiv", "Krypteringsnøkler og algoritmer i lagrings-/backup-løsning"),
-        ("Intern PKI, HSM og kode-/fastvaresignering", "CA-oppsett, nøkkelalgoritmer, levetid på rot-CA"),
-        ("Autentisering i IKEv2 (sertifikat/PSK)", "Proben ser bare nøkkelutvekslingen, ikke AUTH"),
-    ],
-    "en": [
-        ("East-west traffic and internal integrations", "Packet capture/flow logs, application configuration"),
-        ("Site-to-site VPN with IKEv1 or vendor-specific tunnels", "Firewall and VPN configuration"),
-        ("WireGuard, QUIC/HTTP3, CoAP/DTLS", "Silent to unknown handshakes; check version and configuration"),
-        ("RADIUS/TACACS+, SNMPv3, syslog without TLS", "AAA and network configuration"),
-        ("MACsec, Wi-Fi (WPA3), Bluetooth and WAN encryption (SD-WAN)", "Network controller / SD-WAN management"),
-        ("Client side (browsers, VPN clients, Java/.NET, IoT firmware)", "Version inventory via MDM/endpoint management"),
-        ("Data at rest, backups and archives", "Encryption keys and algorithms in storage/backup"),
-        ("Internal PKI, HSM and code/firmware signing", "CA setup, key algorithms, root CA lifetime"),
-        ("IKEv2 authentication (certificate/PSK)", "The probe sees the key exchange only, not AUTH"),
-    ],
-}
-
-
 def unverifiable(services, dinfo, lang: str = "nb") -> list[dict]:
-    items = [{"area": a, "how": h} for a, h in UNVERIFIABLE.get(lang, UNVERIFIABLE["nb"])]
+    items = [dict(x) for x in _l(lang).get("unverifiable", [])]
     silent = [f'{s["host"]}:{s["port"]}' for s in services if s.get("kex_state") == "unverifiable"]
     if silent:
-        area = (f"{len(silent)} tjenester svarte ikke på probe" if lang != "en"
-                else f"{len(silent)} services did not answer the probe")
+        area = _l(lang).get("silent", "{n}").replace("{n}", str(len(silent)))
         items.insert(0, {"area": area, "how": ", ".join(silent[:12])})
     return items

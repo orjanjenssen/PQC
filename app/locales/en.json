@@ -1,0 +1,499 @@
+{
+  "_meta": {
+    "name": "English",
+    "english_name": "English",
+    "locale": "en-GB",
+    "html_lang": "en",
+    "fallback": "nb"
+  },
+  "ui": {
+    "nav.new": "New scan",
+    "nav.history": "History",
+    "nav.faq": "FAQ",
+    "nav.settings": "Settings",
+    "foot": "PQ-sjekk · self-hosted · no data leaves the server",
+    "title": "PQ-sjekk – Post-Quantum Readiness",
+    "band.low": "Low risk",
+    "band.medium": "Medium risk",
+    "band.elevated": "Elevated risk",
+    "band.high": "High risk",
+    "state.hybrid": "Hybrid PQ",
+    "state.pq": "Pure PQ",
+    "state.classical": "Classical",
+    "state.draft": "Draft Kyber",
+    "state.unverifiable": "Unverifiable",
+    "chan.web": "Web",
+    "chan.mgmt": "Management",
+    "chan.mail": "Email",
+    "chan.ssh": "SSH",
+    "chan.vpn": "VPN",
+    "chan.ldaps": "Directory/AAA",
+    "chan.db": "Database",
+    "chan.iot": "IoT/OT",
+    "chan.voip": "VoIP/collaboration",
+    "chan.remote": "Remote access",
+    "chan.dns": "DNS",
+    "chan.file": "File transfer",
+    "prof.web": "Web",
+    "prof.mail": "Email",
+    "prof.ssh": "SSH",
+    "prof.vpn": "VPN",
+    "prof.ldap": "Directory/AAA",
+    "prof.db": "Database",
+    "prof.iot": "IoT/OT",
+    "prof.voip": "VoIP",
+    "prof.mgmt": "Network management",
+    "prof.remote": "Remote access",
+    "prof.dns": "DNS over TLS",
+    "prof.file": "FTP/FTPS",
+    "kind.vuln": "Current vulnerability",
+    "kind.transition": "Transition risk",
+    "kind.info": "Info",
+    "kind.good": "In place",
+    "dim.hygiene": "Crypto hygiene today",
+    "dimd.hygiene": "Outdated TLS, weak keys and DKIM issues you can fix today.",
+    "dim.hndl": "Harvest now, decrypt later",
+    "dimd.hndl": "Which long-lived channels still rely on classical key exchange only.",
+    "dim.trust": "Trust anchors (PKI)",
+    "dimd.trust": "How CAs and certificate keys will cope with an algorithm change.",
+    "dim.agility": "Crypto agility",
+    "dimd.agility": "Whether renewal is automated, so a key change takes days – not months.",
+    "dim.vendor": "Vendors and third parties",
+    "dimd.vendor": "Where PQ support depends on vendor firmware and roadmaps.",
+    "gauge.aria": "Score {s} of 100",
+    "gauge.of": "of 100",
+    "legend.title": "100 = highest risk",
+    "legend.low": "Low 0–24",
+    "legend.medium": "Medium 25–49",
+    "legend.elevated": "Elevated 50–69",
+    "legend.high": "High 70–100",
+    "nodata": "No data",
+    "hero.sub": "See which websites, servers, network appliances, IoT devices and VPNs<br>negotiate hybrid post-quantum key exchange",
+    "hero.target": "Target",
+    "hero.scan": "Scan",
+    "trust.1": "Self-hosted",
+    "trust.2": "Web, email, VPN, SSH, databases, IoT, VoIP and more",
+    "trust.3": "No login, no exploits",
+    "adv.summary": "More targets and options",
+    "adv.targets": "Targets (one per line: domain, hostname, IP, CIDR, host:port or URL)",
+    "adv.ports": "Extra ports",
+    "adv.discover": "Discover subdomains and MX",
+    "adv.name": "Name",
+    "adv.optional": "optional",
+    "hero.lead": "We find the services on your targets, send each a small set of standard client handshakes and record which key exchange the server chooses.",
+    "how.title": "How it works",
+    "how.sub": "Three steps. Everything runs from this server, inside your own network.",
+    "how.1t": "Enter targets",
+    "how.1": "A domain, an IP block or individual hosts. DNS lookups use the name servers you configured, and targets are limited by the scan policy.",
+    "how.2t": "We handshake with each service",
+    "how.2": "TLS (also via STARTTLS) is offered <span class=\"mono\">X25519MLKEM768</span>, the SSH server's KEXINIT is read (<span class=\"mono\">mlkem768x25519-sha256</span>, <span class=\"mono\">sntrup761x25519</span>), and IKEv2 gets proposals with ML-KEM as an additional key exchange (RFC 9370).",
+    "how.3t": "Get the readiness picture",
+    "how.3": "Risk score across five dimensions, findings with configuration examples for several platforms and a 30/90/365-day plan. Export to CSV, JSON or as a ticket in your ITSM system.",
+    "q.title": "What the assessment answers",
+    "q.sub": "Six questions, answered for your network in one scan.",
+    "q.last": "Latest scan: <b>{name}</b>",
+    "q.this": "This scan",
+    "q.example": "Example",
+    "unv.title": "What cannot be verified",
+    "unv.desc": "The areas a network scan cannot see, listed so you can close them internally.",
+    "unv.areas": "{n} areas",
+    "unv.pill": "Not verifiable from outside",
+    "unv.short": "Not verified",
+    "hist.title": "Previous scans",
+    "hist.sub": "Stored locally in SQLite on this server.",
+    "loading": "Loading …",
+    "hist.none": "No scans yet.",
+    "hist.failed": "Failed",
+    "services": "services",
+    "faq.sub": "Answers to common questions about post-quantum readiness",
+    "faq.1q": "What does PQ-sjekk check?",
+    "faq.1a": "It finds web, email, VPN, SSH, database, IoT and other TLS services on the targets you enter and sends each a small set of standard client handshakes: one per TLS version and one with post-quantum groups. For each service it records the key exchange group the server chose, the TLS versions it accepts, and the certificate or host key it presents. For domains, DNSSEC and DKIM are read as well.",
+    "faq.2q": "When is a server considered post-quantum ready?",
+    "faq.2a": "Only when it actually chooses a hybrid key exchange combining a classical algorithm with ML-KEM – for example X25519MLKEM768 in TLS 1.3, mlkem768x25519-sha256 or sntrup761x25519 in SSH, or ML-KEM as an additional key exchange (ADDKE) in IKEv2. The server merely knowing the algorithm is not enough; it must choose it.",
+    "faq.3q": "Is RSA or ECC a vulnerability?",
+    "faq.3a": "Not today. RSA and ECC keys are treated as transition risk, not as a vulnerability. The exceptions are weak variants such as RSA below 2048 bits, SHA-1 signatures and outdated protocols, which are shown as current vulnerabilities.",
+    "faq.4q": "What about network equipment and IoT?",
+    "faq.4a": "Several vendors have added ML-KEM to IKEv2 (RFC 9370), e.g. Cisco IOS XE 26.1+ and strongSwan 6+, and RFC 8784 PPK exists on many older platforms as an interim measure. SSH host keys with RSA 1024 and TLS 1.0 on management interfaces are typical findings on older appliances and embedded devices. Findings include configuration examples for several platforms that you can adapt.",
+    "faq.5q": "Does the scan load the systems?",
+    "faq.5a": "No. Each service gets a handful of handshakes, no login, no exploits and no load testing. The IKEv2 probe creates a half-open SA that the responder cleans up after its normal timeout. Parallelism is controlled with SCAN_WORKERS.",
+    "faq.6q": "What can a network scan not see?",
+    "faq.6a": "Internal east-west traffic, IKEv1 and vendor-specific VPN tunnels, WireGuard, RADIUS/TACACS+, MACsec, the client side, stored data, internal PKI and HSMs. These are listed in the last section of the report so they can be verified from the inside.",
+    "faq.7q": "Why build the ClientHello yourselves?",
+    "faq.7a": "The scan server then does not need OpenSSL 3.5 to test ML-KEM, and we can offer exactly the groups we want to test. The probe stops after ServerHello, which reveals the chosen group without completing the handshake.",
+    "faq.8q": "How do I get findings into our ticket system?",
+    "faq.8a": "Choose your ITSM system under Settings (e.g. ServiceNow, BMC Helix, Jira, TOPdesk or FootPrints). The report can then copy a ready ticket with one subtask per finding, or download a CSV for bulk import. The tool stores no credentials for the ticket system.",
+    "cfg.public": "Public mode: all public addresses + ",
+    "cfg.private": "Private mode: ",
+    "cfg.domains": "domains",
+    "cfg.max": "max {n} hosts per scan",
+    "scan.notfound": "Scan not found",
+    "back": "Back",
+    "scan.failed": "Scan failed",
+    "scanning": "Scanning",
+    "ph.discover": "Discovering",
+    "ph.ports": "Port check",
+    "ph.probe": "Handshakes",
+    "ph.dns": "DNSSEC/DKIM",
+    "queued": "Queued …",
+    "starting": "Starting …",
+    "sec.1": "Summary and score per dimension",
+    "sec.2": "Findings: vulnerabilities and transition risk",
+    "sec.3": "Where the risk is",
+    "sec.4": "Cryptographic inventory",
+    "sec.5": "Exposure signals",
+    "sec.6": "Action plan against official deadlines",
+    "sec.7": "What we cannot verify, and method",
+    "r.kicker": "Post-Quantum Readiness report",
+    "r.meta": "{n} services of {c} candidates · {s} s",
+    "r.ticket": "Copy as ticket",
+    "r.ticketcsv": "CSV for import",
+    "r.copied": "Copied ✓",
+    "r.print": "Print / PDF",
+    "r.rescan": "Scan again",
+    "r.weighted": "Weighted across five dimensions",
+    "r.weight": "weight",
+    "r.kexall": "Key exchange on all {n} services",
+    "r.chosen": "chosen by the server",
+    "kpi.hybrid": "with hybrid PQ",
+    "kpi.vuln": "current vulnerabilities",
+    "kpi.trans": "transition risks",
+    "kpi.vendor": "vendor appliances identified",
+    "hit": "hit",
+    "hits": "hits",
+    "fix": "Remediation",
+    "due": "due in {n} days",
+    "copy": "Copy",
+    "copied": "Copied",
+    "nofindings": "No findings.",
+    "flt.all": "All",
+    "flt.search": "Filter host/IP …",
+    "col.id": "ID",
+    "col.host": "Host",
+    "col.port": "Port",
+    "col.channel": "Channel",
+    "col.state": "State",
+    "col.kex": "Key exchange",
+    "col.tls": "TLS",
+    "col.key": "Key",
+    "col.vendor": "Vendor",
+    "days": "{n} days",
+    "deadlines": "Official deadlines",
+    "skipped": "Skipped",
+    "method": "Method",
+    "m.tls": "<b>TLS:</b> hand-built ClientHello offering X25519MLKEM768, SecP384r1MLKEM1024, SecP256r1MLKEM768, ML-KEM and classical groups, with a valid ML-KEM-768 key in key_share. The group in ServerHello/HelloRetryRequest decides. Separate probes for SSLv3 to TLS 1.3. The certificate chain is fetched with a normal handshake. STARTTLS is used for SMTP, IMAP, POP3, FTP, LDAP, XMPP, PostgreSQL, MySQL and RDP.",
+    "m.ssh": "<b>SSH:</b> the server's KEXINIT is read in clear text after the banner. Host keys are fetched by completing the key exchange – without logging in.",
+    "m.ike": "<b>IKEv2:</b> IKE_SA_INIT with proposals containing ADDKE1 = ML-KEM-768/1024 (RFC 9370, draft-ietf-ipsecme-ikev2-mlkem) and a classical fallback. COOKIE and INVALID_KE_PAYLOAD are handled. A separate probe checks whether DH groups 1/2/5 are accepted.",
+    "m.score": "<b>Score:</b> 0–100 where 100 is highest risk. Weights: hygiene 21 %, harvest-now-decrypt-later 40 % (weighted by channel value: VPN > database > SSH/remote access > management/directory/IoT > email > web), PKI 13 %, agility 13 %, vendor 13 %.",
+    "d.hybrid": "Hybrid probe",
+    "d.group": "group",
+    "d.negotiated": "Negotiated",
+    "d.server": "Server",
+    "d.weak": "Weak ciphers",
+    "d.banner": "Banner",
+    "d.hostkey": "Host key alg.",
+    "d.cipher": "Cipher",
+    "d.ike": "IKE chosen",
+    "d.frag": "RFC 9242 / fragmentation",
+    "yes": "yes",
+    "no": "no",
+    "d.weakacc": "Accepted weak proposal",
+    "d.sub": "Sub-scores",
+    "d.chain": "Certificate chain",
+    "d.lifetime": "d lifetime",
+    "d.expired": "EXPIRED",
+    "d.left": "{n} d left",
+    "d.self": "self-signed",
+    "mx.none": "No services.",
+    "mx.hint": "Rows are sorted by channel value: top rows weigh most in “harvest now, decrypt later”.",
+    "inv.kex": "Key exchange groups",
+    "inv.tls": "Accepted TLS versions",
+    "inv.cert": "Certificate keys (leaf)",
+    "inv.life": "Certificate lifetime",
+    "inv.sshkex": "SSH key exchange (offered)",
+    "inv.sshhost": "SSH host keys",
+    "inv.ike": "IKEv2 (chosen proposal)",
+    "inv.vendors": "Vendors / platform",
+    "inv.dns": "DNS: DNSSEC and DKIM",
+    "inv.unsigned": "not signed",
+    "inv.revoked": "revoked",
+    "inv.nodkim": "no known selectors found",
+    "set.title": "Settings",
+    "set.lang": "Language",
+    "set.itsm": "Ticket system (ITSM)",
+    "set.itsmhint": "Used by “Copy as ticket” and “CSV for import” in the report.",
+    "set.profiles": "Default scan profiles",
+    "set.save": "Save",
+    "set.cancel": "Cancel",
+    "set.reset": "Reset",
+    "set.local": "Stored in this browser. The server default is set with DEFAULT_LANG and DEFAULT_ITSM in .env."
+  },
+  "report": {
+    "dim": {
+      "hygiene": "Current crypto hygiene",
+      "hndl": "Harvest now, decrypt later",
+      "trust": "Trust anchors (PKI)",
+      "agility": "Crypto agility",
+      "vendor": "Vendor and third party"
+    },
+    "help": {
+      "hygiene": "Outdated TLS, weak keys, SSH/IKE algorithms and DKIM you can fix today.",
+      "hndl": "Which long-lived channels still use classical key exchange only.",
+      "trust": "How CAs, certificates and host keys cope with an algorithm change.",
+      "agility": "Whether renewal is automated so a key change takes days, not months.",
+      "vendor": "Where PQ support depends on vendor firmware and roadmaps."
+    },
+    "band": {
+      "low": "Low risk",
+      "medium": "Medium risk",
+      "elevated": "Elevated risk",
+      "high": "High risk"
+    },
+    "unknown_vendor": "Unknown/own",
+    "silent": "{n} services did not answer the probe",
+    "deadlines": [
+      {
+        "when": "Now",
+        "who": "NSM (Norway)",
+        "what": "Start the move to quantum-safe cryptography immediately; a national roadmap is announced."
+      },
+      {
+        "when": "2026",
+        "who": "NSA (PP-26-4956)",
+        "what": "Inventory, TLS 1.3, PQC CAs, upgrades and a mitigation plan for what cannot be upgraded."
+      },
+      {
+        "when": "2026",
+        "who": "EU (coordinated PQC roadmap)",
+        "what": "All member states start the transition and have national plans by end of 2026."
+      },
+      {
+        "when": "2030",
+        "who": "EU",
+        "what": "High-risk use cases (critical infrastructure) on PQC by end of 2030."
+      },
+      {
+        "when": "2030",
+        "who": "NSA CNSA 2.0",
+        "what": "Networking equipment (VPN, routers) exclusively CNSA 2.0; preferred from 2026."
+      },
+      {
+        "when": "2033",
+        "who": "NSA CNSA 2.0",
+        "what": "Web servers/browsers and cloud: exclusively CNSA 2.0."
+      },
+      {
+        "when": "2035",
+        "who": "EU / NIST",
+        "what": "As many systems as feasible on PQ; NIST deprecates RSA/ECC (IR 8547)."
+      }
+    ],
+    "baseline": {
+      "30": [
+        "Export the crypto inventory from this report and register it as a ticket in your ITSM system."
+      ],
+      "90": [
+        "Plan upgrades of VPN, router, firewall and IoT platforms to versions with ML-KEM."
+      ],
+      "365": [
+        "Plan ML-DSA in the internal PKI (CA hierarchy, HSM, client support).",
+        "Move from optional to required PQ on channels where all peers support it."
+      ]
+    },
+    "unverifiable": [
+      {
+        "area": "East-west traffic and internal integrations",
+        "how": "Packet capture/flow logs, application configuration"
+      },
+      {
+        "area": "Site-to-site VPN with IKEv1 or vendor-specific tunnels",
+        "how": "Firewall and VPN configuration"
+      },
+      {
+        "area": "WireGuard, QUIC/HTTP3, CoAP/DTLS",
+        "how": "Silent to unknown handshakes; check version and configuration"
+      },
+      {
+        "area": "RADIUS/TACACS+, SNMPv3, syslog without TLS",
+        "how": "AAA and network configuration"
+      },
+      {
+        "area": "MACsec, Wi-Fi (WPA3), Bluetooth and WAN encryption (SD-WAN)",
+        "how": "Network controller / SD-WAN management"
+      },
+      {
+        "area": "Client side (browsers, VPN clients, Java/.NET, IoT firmware)",
+        "how": "Version inventory via MDM/endpoint management"
+      },
+      {
+        "area": "Data at rest, backups and archives",
+        "how": "Encryption keys and algorithms in storage/backup"
+      },
+      {
+        "area": "Internal PKI, HSM and code/firmware signing",
+        "how": "CA setup, key algorithms, root CA lifetime"
+      },
+      {
+        "area": "IKEv2 authentication (certificate/PSK)",
+        "how": "The probe sees the key exchange only, not AUTH"
+      }
+    ]
+  },
+  "findings": {
+    "sslv3": {
+      "title": "SSLv3 is enabled",
+      "detail": "SSLv3 is broken (POODLE) and must not be available.",
+      "fix": "Disable SSLv3 on the service or load balancer."
+    },
+    "legacy_tls": {
+      "title": "TLS 1.0/1.1 still enabled",
+      "detail": "Deprecated protocol (RFC 8996). Allows downgrades and weak cipher combinations.",
+      "fix": "Require at least TLS 1.2, preferably TLS 1.3."
+    },
+    "weak_cipher": {
+      "title": "3DES/RC4 accepted",
+      "detail": "Weak symmetric ciphers (Sweet32/RC4 attacks).",
+      "fix": "Remove 3DES and RC4 from the cipher list."
+    },
+    "rsa_kx": {
+      "title": "RSA key transport without forward secrecy",
+      "detail": "Recorded traffic can be decrypted with the server's private key today, not only with a quantum computer.",
+      "fix": "Allow only ECDHE/DHE ciphers (and TLS 1.3)."
+    },
+    "weak_rsa": {
+      "title": "RSA key below 2048 bits",
+      "detail": "Certificate or SSH host key uses RSA below 2048 bits. Common on older network gear and embedded devices.",
+      "fix": "Generate a new key (RSA 3072+ or ECDSA P-384) and replace the certificate or host key."
+    },
+    "sha1_cert": {
+      "title": "Certificate signed with SHA-1/MD5",
+      "detail": "Collision-prone signature algorithm.",
+      "fix": "Issue a new certificate with SHA-256 or better."
+    },
+    "expired": {
+      "title": "Expired certificate",
+      "detail": "Users learn to click through warnings.",
+      "fix": "Renew the certificate and automate renewal (ACME/SCEP/EST)."
+    },
+    "ssh_weak_kex": {
+      "title": "SSH: weak key exchange (SHA-1 / DH group 1)",
+      "detail": "diffie-hellman-group1-sha1 / group14-sha1 / group-exchange-sha1 is offered.",
+      "fix": "Remove SHA-1 based KEX algorithms."
+    },
+    "ssh_weak_enc": {
+      "title": "SSH: 3DES/arcfour/blowfish offered",
+      "detail": "Weak ciphers on the management channel.",
+      "fix": "Allow only AES-GCM, AES-CTR or ChaCha20."
+    },
+    "ssh_cbc_mac": {
+      "title": "SSH: CBC ciphers or weak MACs (SHA-1/64-bit)",
+      "detail": "Not urgent, but should be cleaned up.",
+      "fix": "Remove *-cbc and hmac-sha1/umac-64."
+    },
+    "ssh_hostkey_alg": {
+      "title": "SSH: ssh-rsa (SHA-1) or ssh-dss host key algorithm offered",
+      "detail": "SHA-1/DSA signatures are accepted.",
+      "fix": "Allow rsa-sha2-512/256, ECDSA or Ed25519."
+    },
+    "ike_weak": {
+      "title": "IKEv2 accepts weak DH groups (1/2/5) or 3DES/SHA-1",
+      "detail": "The responder accepted a proposal with a weak group.",
+      "fix": "Restrict IKEv2 proposals to groups 19/20/21 and AES-GCM."
+    },
+    "dkim_1024": {
+      "title": "1024-bit DKIM key",
+      "detail": "Factoring 1024-bit RSA is within reach of well-funded attackers.",
+      "fix": "Rotate DKIM to 2048-bit RSA (optionally add Ed25519)."
+    },
+    "dnssec_sha1": {
+      "title": "DNSSEC with RSASHA1",
+      "detail": "SHA-1 based DNSSEC algorithm.",
+      "fix": "Roll the algorithm to ECDSAP256SHA256 (13)."
+    },
+    "no_hybrid_high": {
+      "title": "High-value channels without hybrid PQ key exchange",
+      "detail": "VPN, SSH, mail, directory, databases, IoT and management interfaces use classical key exchange only and are exposed to harvest-now-decrypt-later.",
+      "fix": "Upgrade to versions with ML-KEM: IKEv2 with RFC 9370 (e.g. IOS XE 26.1+, strongSwan 6+), OpenSSH 9.9+/10 and OpenSSL 3.5+. Use RFC 8784 PPK on site-to-site VPN meanwhile."
+    },
+    "no_hybrid_web": {
+      "title": "Web services without X25519MLKEM768",
+      "detail": "Modern browsers offer hybrid by default, but the server picks classical.",
+      "fix": "Upgrade to OpenSSL 3.5+ or a BoringSSL-based proxy, or terminate TLS on a load balancer with PQ support."
+    },
+    "no_tls13": {
+      "title": "TLS 1.3 missing",
+      "detail": "Hybrid key exchange in TLS requires TLS 1.3.",
+      "fix": "Enable TLS 1.3 before PQ can be turned on."
+    },
+    "ike_no_intermediate": {
+      "title": "IKEv2 without IKE_INTERMEDIATE (RFC 9242)",
+      "detail": "Without RFC 9242/9370, ML-KEM cannot be added as an additional key exchange.",
+      "fix": "Upgrade the VPN platform to a version with RFC 9242/9370 and ML-KEM, or check the vendor roadmap."
+    },
+    "long_lifetime": {
+      "title": "Long certificate lifetime (over 398 days)",
+      "detail": "Suggests manual renewal. Moving to ML-DSA is hard when every renewal is manual.",
+      "fix": "Automate deployment (ACME, SCEP/EST or MDM)."
+    },
+    "self_signed": {
+      "title": "Self-signed certificates",
+      "detail": "No central CA to rotate from; every device must be handled individually.",
+      "fix": "Issue from an internal CA so algorithm changes can be managed centrally."
+    },
+    "draft_kyber": {
+      "title": "Draft Kyber (X25519Kyber768Draft00)",
+      "detail": "Pre-standard group that browsers have removed.",
+      "fix": "Switch to X25519MLKEM768."
+    },
+    "expiring": {
+      "title": "Certificate expires within 30 days",
+      "detail": "",
+      "fix": "Renew in time."
+    },
+    "unverifiable": {
+      "title": "Services that could not be verified",
+      "detail": "Did not answer the handshake, required a known peer, or rejected all proposals.",
+      "fix": "Verify from the inside: configuration review and the device's own status commands."
+    },
+    "hybrid_ok": {
+      "title": "Hybrid PQ key exchange in place",
+      "detail": "These services negotiated a hybrid (classical + ML-KEM/sntrup) key exchange.",
+      "fix": "Keep it, and consider requiring PQ once all clients support it."
+    }
+  },
+  "itsm": {
+    "title_prefix": "TITLE",
+    "title": "PQC readiness – {name} – score {score}/100 ({band})",
+    "scanned": "Scanned: {when} UTC – {n} services",
+    "dims": "Score per dimension",
+    "weight": "weight",
+    "subtasks": "Subtasks",
+    "due": "due",
+    "days": "days",
+    "affected": "Affected",
+    "fix": "Remediation",
+    "example": "Example",
+    "priority": "Priority",
+    "none": "No findings that require action.",
+    "kind": {
+      "vuln": "Current vulnerability",
+      "transition": "Transition risk",
+      "info": "Info"
+    },
+    "source": "Generated by PQ-sjekk (self-hosted)."
+  },
+  "csv": {
+    "services": [
+      "id",
+      "host",
+      "ip",
+      "port",
+      "channel",
+      "state",
+      "key_exchange",
+      "tls1.3",
+      "vendor",
+      "certificate_key",
+      "expires"
+    ]
+  }
+}

@@ -26,8 +26,10 @@ app/
     findings.py        Funn: tekster nb/en + konfigurasjonseksempler for flere plattformer
     vendors.py         Leverandørnøytral gjenkjenning (banner, Server-header, sertifikat)
     util.py            Socket-hjelpere, SMTP STARTTLS
+  i18n.py              Språkfiler: oppdager app/locales/*.json, fallback-kjede, validerer språkkode
+  locales/             nb.json (referanse), en.json – én fil per språk (ui, report, findings, itsm, csv). Se docs/sprak.md
   itsm.py              Sakseksport for 14 ITSM-systemer (tekst/Markdown/Jira + CSV-import), CSV-formelvern
-  static/              index.html + app.css + i18n.js (nb/en-tekster) + app.js (vanilla JS/SVG, ingen CDN – CSP: script-src 'self', ingen inline JS)
+  static/              index.html + app.css + app.js (tekster hentes fra /api/i18n/<språk>) (vanilla JS/SVG, ingen CDN – CSP: script-src 'self', ingen inline JS)
 tests/                 pytest: parsere + prober mot lokale stub-servere; test_network.py kun med -m network
 Dockerfile, docker-compose.yml, .env.example, requirements.txt, requirements-dev.txt, pytest.ini, README.md
 ```
@@ -41,8 +43,9 @@ Dockerfile, docker-compose.yml, .env.example, requirements.txt, requirements-dev
 - Score: 0–100, 100 = høyest risiko. Bånd: Lav 0–24, Middels 25–49, Forhøyet 50–69, Høy 70–100.
 - All HTML fra serverdata escapes med `esc()` i app.js. Behold det. Tekster i i18n.js er statiske og kan inneholde HTML;
   verdier som settes inn i `t(key, vars)` må escapes av kalleren.
-- Språk: analysen lagres på `DEFAULT_LANG` og regnes på nytt fra rådata ved `?lang=`. Nye UI-tekster legges i begge språk
-  (tests/test_i18n.py feiler ellers).
+- Språk: ingen tekster hardkodes i Python eller JS. Alle tekster ligger i `app/locales/<kode>.json`; nb er referanse.
+  Nye tekster legges i nb.json og en.json (tests/test_i18n.py feiler ellers). Nye språk = ny fil, delvis oversatt er ok
+  (fallback). Analysen lagres på `DEFAULT_LANG` og regnes på nytt fra rådata ved `?lang=`.
 
 ## Status
 Testet i utviklingsmiljø:
@@ -71,7 +74,7 @@ Testet i utviklingsmiljø:
    Commit og push til standardgrenen.
 2. Kjør `docker build` og fiks eventuelle feil.
 3. Test mot en offentlig hybrid-server (f.eks. www.cloudflare.com:443) og OpenSSH 10 – forvent X25519MLKEM768 / mlkem768x25519-sha256.
-4. ~~pytest-tester for parserne~~ – gjort: `tests/` (170 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
+4. ~~pytest-tester for parserne~~ – gjort: `tests/` (181 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
 5. Verifiser IKEv2-proben mot en IOS XE 26.1-ruter med `pqc mlkem768 optional`, sammenlign med `show crypto ikev2 sa detailed`.
    Testplan: `docs/testplan-ikev2-cisco.md` (T01–T20, rutere og svitsjer).
 
