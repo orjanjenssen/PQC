@@ -26,7 +26,8 @@ app/
     findings.py        Funn: tekster nb/en + konfigurasjonseksempler for flere plattformer
     vendors.py         Leverandørnøytral gjenkjenning (banner, Server-header, sertifikat)
     util.py            Socket-hjelpere, SMTP STARTTLS
-  static/              index.html + app.css + app.js (vanilla JS/SVG, ingen CDN – CSP: script-src 'self', ingen inline JS)
+  itsm.py              Sakseksport for 14 ITSM-systemer (tekst/Markdown/Jira + CSV-import), CSV-formelvern
+  static/              index.html + app.css + i18n.js (nb/en-tekster) + app.js (vanilla JS/SVG, ingen CDN – CSP: script-src 'self', ingen inline JS)
 tests/                 pytest: parsere + prober mot lokale stub-servere; test_network.py kun med -m network
 Dockerfile, docker-compose.yml, .env.example, requirements.txt, requirements-dev.txt, pytest.ini, README.md
 ```
@@ -38,14 +39,17 @@ Dockerfile, docker-compose.yml, .env.example, requirements.txt, requirements-dev
   FIPS 203-modulus-sjekk ikke avviser.
 - IKEv2 ML-KEM transform-ID-er: 35/36/37 = ML-KEM-512/768/1024 (draft-ietf-ipsecme-ikev2-mlkem), transform-type 6 = ADDKE1.
 - Score: 0–100, 100 = høyest risiko. Bånd: Lav 0–24, Middels 25–49, Forhøyet 50–69, Høy 70–100.
-- All HTML fra serverdata escapes med `esc()` i app.js. Behold det.
+- All HTML fra serverdata escapes med `esc()` i app.js. Behold det. Tekster i i18n.js er statiske og kan inneholde HTML;
+  verdier som settes inn i `t(key, vars)` må escapes av kalleren.
+- Språk: analysen lagres på `DEFAULT_LANG` og regnes på nytt fra rådata ved `?lang=`. Nye UI-tekster legges i begge språk
+  (tests/test_i18n.py feiler ellers).
 
 ## Status
 Testet i utviklingsmiljø:
 - TLS mot OpenSSL 3.0 s_server (RSA-1024/SHA-1/TLS 1.0, RSA-2048 TLS 1.2/1.3) og en stub som svarer X25519MLKEM768.
 - SSH mot OpenSSH 9.6 (sntrup761x25519 gjenkjent som hybrid).
 - IKEv2 mot simulert responder (cookie, INVALID_KE, ADDKE ML-KEM-768); pakken validert med scapy.
-- API, basic auth, allowlist, Footprints-/CSV-/JSON-eksport, UI (Playwright-skjermbilder, ingen konsollfeil).
+- API, basic auth, skannepolicy, ITSM-sak (14 systemer, tekst + CSV)/CSV/JSON-eksport, UI på nb/en med innstillinger (Playwright, ingen konsollfeil).
 - `docker build` (python:3.13-slim, Docker 29.9 / Compose v5.7): bygger uten endringer i Dockerfile.
   Container kjører som uid 10001 (pq), HEALTHCHECK = healthy, /healthz uten auth, /api/* gir 401 uten auth.
   `docker compose config` validerer. NB: bak TLS-inspiserende proxy feiler `pip install` med
@@ -67,7 +71,7 @@ Testet i utviklingsmiljø:
    Commit og push til standardgrenen.
 2. Kjør `docker build` og fiks eventuelle feil.
 3. Test mot en offentlig hybrid-server (f.eks. www.cloudflare.com:443) og OpenSSH 10 – forvent X25519MLKEM768 / mlkem768x25519-sha256.
-4. ~~pytest-tester for parserne~~ – gjort: `tests/` (57 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere). `pytest -m network` for ekte servere.
+4. ~~pytest-tester for parserne~~ – gjort: `tests/` (170 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
 5. Verifiser IKEv2-proben mot en IOS XE 26.1-ruter med `pqc mlkem768 optional`, sammenlign med `show crypto ikev2 sa detailed`.
    Testplan: `docs/testplan-ikev2-cisco.md` (T01–T20, rutere og svitsjer).
 

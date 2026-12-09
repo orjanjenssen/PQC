@@ -25,7 +25,7 @@ Utenfor omfang: IKEv1, andre leverandørers VPN (egne testplaner), klient-VPN (A
 
 ## 2. Forutsetninger og sikkerhet
 
-1. **Godkjenning:** Endringssak i Footprints per enhet/testvindu. Skann bare egne enheter.
+1. **Godkjenning:** Endringssak i virksomhetens ITSM-system per enhet/testvindu. Skann bare egne enheter.
 2. **Lab først:** Klasse R-A og S-A testes i lab før produksjon. I produksjon kjøres kun lesende skann
    (ingen konfig-endring), helst i servicevindu for VPN-huber.
 3. **SCAN_ALLOW:** Legg kun testenhetenes IP-er/nett til i `.env` på VM-en. **Ikke** `0.0.0.0/0`.

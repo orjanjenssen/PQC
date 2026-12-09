@@ -6,27 +6,32 @@ const app = $("#app");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const api = async (url, opt) => { const r = await fetch(url, opt); if (!r.ok) throw new Error(r.status + " " + r.statusText); return r.json(); };
 
+/* ------------------------------------------------------------ språk og innstillinger */
+const SETTINGS_KEY = "pqsjekk.settings";
+let CFG = null; // /api/config
+const loadSettings = () => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") || {}; } catch { return {}; } };
+let SET = loadSettings();
+const LANG = () => (SET.lang && I18N[SET.lang]) ? SET.lang : (CFG?.default_lang && I18N[CFG.default_lang] ? CFG.default_lang : "nb");
+const LOCALE = () => LANG() === "en" ? "en-GB" : "nb-NO";
+const ITSM = () => SET.itsm || CFG?.default_itsm || "generic";
+const defaultProfiles = () => Array.isArray(SET.profiles) && SET.profiles.length ? SET.profiles : (CFG?.default_profiles || ["web", "ssh", "vpn", "mail"]);
+/* t(key, vars): tekst fra i18n.js. Verdiene i vars settes inn uendret – escape med esc() før de sendes inn. */
+function t(key, vars) {
+  let v = I18N[LANG()]?.[key] ?? I18N.nb[key] ?? key;
+  if (vars) for (const [k, x] of Object.entries(vars)) v = v.split(`{${k}}`).join(String(x));
+  return v;
+}
+const qs = extra => `lang=${encodeURIComponent(LANG())}${extra ? "&" + extra : ""}`;
+
 const BAND_COLOR = { low: "var(--low)", medium: "var(--medium)", elevated: "var(--elevated)", high: "var(--high)" };
 const bandOf = s => s < 25 ? "low" : s < 50 ? "medium" : s < 70 ? "elevated" : "high";
-const BAND_LABEL = { low: "Lav risiko", medium: "Middels risiko", elevated: "Forhøyet risiko", high: "Høy risiko" };
-const STATE = {
-  hybrid: { label: "Hybrid PQ", color: "var(--hybrid)" },
-  pq: { label: "Ren PQ", color: "var(--hybrid)" },
-  classical: { label: "Klassisk", color: "var(--classical)" },
-  draft: { label: "Utkast-Kyber", color: "var(--draft)" },
-  unverifiable: { label: "Ikke verifiserbar", color: "var(--unver)" },
-};
-const CHAN = { web: "Web", mgmt: "Administrasjon", mail: "E-post", ssh: "SSH", vpn: "VPN", ldaps: "Katalog/AAA", db: "Database", iot: "IoT/OT", voip: "VoIP/samhandling", remote: "Fjerntilgang", dns: "DNS", file: "Filoverføring" };
-const PROFILE = { web: "Web", mail: "E-post", ssh: "SSH", vpn: "VPN", ldap: "Katalog/AAA", db: "Database", iot: "IoT/OT", voip: "VoIP", mgmt: "Nettverksstyring", remote: "Fjerntilgang", dns: "DNS-over-TLS", file: "FTP/FTPS" };
-const DEFAULT_PROFILES = ["web", "ssh", "vpn", "mail"];
-const KIND = { vuln: "Aktuell sårbarhet", transition: "Overgangsrisiko", info: "Info", good: "På plass" };
-const DIMS = [
-  ["hygiene", "Dagens kryptohygiene", "Utdatert TLS, svake nøkler og DKIM-problemer du kan fikse i dag.", "◎"],
-  ["hndl", "Høst nå, dekrypter senere", "Hvilke langlivede kanaler som fortsatt bare bruker klassisk nøkkelutveksling.", "⏱"],
-  ["trust", "Tillitsankre (PKI)", "Hvordan CA-er og sertifikatnøkler tåler et algoritmebytte.", "⚿"],
-  ["agility", "Kryptosmidighet", "Om fornyelse er automatisert, så et nøkkelbytte tar dager – ikke måneder.", "↻"],
-  ["vendor", "Leverandør og tredjepart", "Hvor PQ-støtten avhenger av leverandørens fastvare og veikart.", "▦"],
-];
+const BAND_LABEL = b => t("band." + b);
+const STATE_COLOR = { hybrid: "var(--hybrid)", pq: "var(--hybrid)", classical: "var(--classical)", draft: "var(--draft)", unverifiable: "var(--unver)" };
+const stateLabel = k => t("state." + k);
+const PROFILE_KEYS = ["web", "mail", "ssh", "vpn", "ldap", "db", "iot", "voip", "mgmt", "remote", "dns", "file"];
+const chanLabel = c => I18N.nb["chan." + c] ? t("chan." + c) : c;
+const profLabel = p => I18N.nb["prof." + p] ? t("prof." + p) : p;
+const DIMS = [["hygiene", "◎"], ["hndl", "⏱"], ["trust", "⚿"], ["agility", "↻"], ["vendor", "▦"]];
 
 /* ------------------------------------------------------------ prikk-gauge */
 function dotGauge(score, size = 200, opts = {}) {
@@ -49,16 +54,15 @@ function dotGauge(score, size = 200, opts = {}) {
     }
   });
   const fs = opts.small ? size * 0.3 : size * 0.24;
-  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="Score ${score} av 100">${dots}
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${esc(t("gauge.aria", { s: score }))}">${dots}
     <text x="${cx}" y="${cy + fs * 0.32}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="var(--tx)" font-family="var(--sans)">${score}</text>
-    ${opts.small ? "" : `<text x="${cx}" y="${cy + fs * 0.32 + 18}" text-anchor="middle" font-size="12" fill="var(--tx2)">av 100</text>`}</svg>`;
+    ${opts.small ? "" : `<text x="${cx}" y="${cy + fs * 0.32 + 18}" text-anchor="middle" font-size="12" fill="var(--tx2)">${esc(t("gauge.of"))}</text>`}</svg>`;
 }
-const pill = (band, txt) => `<span class="pill ${band}">${esc(txt || BAND_LABEL[band])}</span>`;
-const legend = () => `<div class="legend"><b>100 = høyest risiko</b>
-  <span><i class="dot" style="background:var(--low)"></i>Lav 0–24</span><span><i class="dot" style="background:var(--medium)"></i>Middels 25–49</span>
-  <span><i class="dot" style="background:var(--elevated)"></i>Forhøyet 50–69</span><span><i class="dot" style="background:var(--high)"></i>Høy 70–100</span></div>`;
+const pill = (band, txt) => `<span class="pill ${band}">${esc(txt || BAND_LABEL(band))}</span>`;
+const legend = () => `<div class="legend"><b>${t("legend.title")}</b>
+  ${["low", "medium", "elevated", "high"].map(b => `<span><i class="dot" style="background:var(--${b})"></i>${t("legend." + b)}</span>`).join("")}</div>`;
 function hbars(pairs, color = "var(--medium)") {
-  if (!pairs || !pairs.length) return `<div class="hint">Ingen data</div>`;
+  if (!pairs || !pairs.length) return `<div class="hint">${t("nodata")}</div>`;
   const max = Math.max(...pairs.map(p => p[1]));
   return pairs.map(([k, v]) => `<div class="hb"><div class="l"><span title="${esc(k)}">${esc(k)}</span><span>${v}</span></div>
     <div class="t"><i style="width:${(v / max * 100).toFixed(1)}%;background:${typeof color === "function" ? color(k) : color}"></i></div></div>`).join("");
@@ -67,6 +71,7 @@ function hbars(pairs, color = "var(--medium)") {
 /* ------------------------------------------------------------ ruting */
 function go(path) { history.pushState({}, "", path); route(); }
 document.addEventListener("click", e => {
+  if (e.target.closest("#nav-settings")) { e.preventDefault(); openSettings(); return; }
   const a = e.target.closest("a[data-link]");
   if (!a) return;
   e.preventDefault();
@@ -78,6 +83,7 @@ window.addEventListener("popstate", route);
 let pollTimer = null;
 function route() {
   clearTimeout(pollTimer);
+  applyChrome();
   const m = location.pathname.match(/^\/scan\/([a-f0-9]+)/);
   if (m) return showScan(m[1]);
   renderHome();
@@ -90,82 +96,69 @@ async function renderHome() {
   app.innerHTML = `
   <div class="hero">
     <h1>Post-Quantum Readiness</h1>
-    <div class="sub">Se hvilke nettsider, servere, nettverksbokser, IoT-enheter og VPN-er<br>som forhandler hybrid post-kvante nøkkelutveksling</div>
+    <div class="sub">${t("hero.sub")}</div>
     <form id="f" class="searchbox" autocomplete="off">
       <span style="color:var(--accent2)">⌕</span>
-      <input id="q" placeholder="example.com, 10.10.0.0/24, vpn.example.com:500 …" aria-label="Mål">
-      <button class="btn" type="submit">Skann <span>→</span></button>
+      <input id="q" placeholder="example.com, 10.10.0.0/24, vpn.example.com:500 …" aria-label="${t("hero.target")}">
+      <button class="btn" type="submit">${t("hero.scan")} <span>→</span></button>
     </form>
-    <div class="trust"><span>Selvhostet</span><span>Web, e-post, VPN, SSH, databaser, IoT, VoIP m.m.</span><span>Ingen innlogging, ingen exploits</span></div>
-    <details class="adv"><summary>Flere mål og innstillinger</summary>
-      <label>Mål (ett per linje: domene, vertsnavn, IP, CIDR, host:port eller URL)</label>
+    <div class="trust"><span>${t("trust.1")}</span><span>${t("trust.2")}</span><span>${t("trust.3")}</span></div>
+    <details class="adv"><summary>${t("adv.summary")}</summary>
+      <label>${t("adv.targets")}</label>
       <textarea id="ta" placeholder="example.com&#10;10.20.30.0/27&#10;https://portal.example.com:8443&#10;vpn.example.com:500"></textarea>
       <div class="row" id="profiles">${profileChips(null)}</div>
-      <div class="row"><label>Ekstra porter <input class="inp" id="xp" placeholder="8080, 2222/ssh, 10443"></label>
-        <label class="chip on"><input type="checkbox" id="disc" checked>Oppdag underdomener og MX</label>
-        <label>Navn <input class="inp" id="nm" placeholder="valgfritt"></label></div>
+      <div class="row"><label>${t("adv.ports")} <input class="inp" id="xp" placeholder="8080, 2222/ssh, 10443"></label>
+        <label class="chip on"><input type="checkbox" id="disc" checked>${t("adv.discover")}</label>
+        <label>${t("adv.name")} <input class="inp" id="nm" placeholder="${t("adv.optional")}"></label></div>
       <div class="hint" id="cfg"></div>
     </details>
-    <p class="lead">Vi finner web-, e-post-, VPN- og SSH-tjenestene på målene dine, sender hver av dem et lite sett standard klienthåndtrykk og registrerer hvilken nøkkelutveksling serveren velger.</p>
+    <p class="lead">${t("hero.lead")}</p>
   </div>
 
-  <h2 class="sec">Slik fungerer det</h2><p class="secsub">Tre steg. Alt skjer fra denne serveren, inne i ditt eget nett.</p>
-  <div class="steps">
-    <div class="step"><div class="n">1</div><h3>Legg inn mål</h3><p>Et internt domene, en IP-blokk eller enkeltverter. DNS-oppslag går mot dine egne navnetjenere, og målene begrenses av en allowlist.</p></div>
-    <div class="step"><div class="n">2</div><h3>Vi håndtrykker med hver tjeneste</h3><p>TLS får tilbud om <span class="mono">X25519MLKEM768</span>, SSH-serverens KEXINIT leses (<span class="mono">mlkem768x25519-sha256</span>, <span class="mono">sntrup761x25519</span>), og IKEv2 får forslag med ML-KEM som ekstra nøkkelutveksling (RFC 9370).</p></div>
-    <div class="step"><div class="n">3</div><h3>Få beredskapsbildet</h3><p>Risikoscore over fem dimensjoner, funn med konfigurasjonseksempler for flere plattformer og en plan for 30, 90 og 365 dager. Eksporter til CSV, JSON eller som Footprints-sak.</p></div>
-  </div>
+  <h2 class="sec">${t("how.title")}</h2><p class="secsub">${t("how.sub")}</p>
+  <div class="steps">${[1, 2, 3].map(i => `<div class="step"><div class="n">${i}</div><h3>${t(`how.${i}t`)}</h3><p>${t(`how.${i}`)}</p></div>`).join("")}</div>
 
-  <h2 class="sec">Hva vurderingen svarer på</h2><p class="secsub" id="qsub">Seks spørsmål, besvart for nettet ditt i én skann.</p>
+  <h2 class="sec">${t("q.title")}</h2><p class="secsub" id="qsub">${t("q.sub")}</p>
   <div class="grid6" id="qcards">${qcards(null)}</div>
   <div style="display:flex;justify-content:center;margin-top:12px">${legend()}</div>
 
-  <h2 class="sec" id="historikk">Tidligere skann</h2><p class="secsub">Lagret lokalt i SQLite på denne serveren.</p>
-  <div class="hist" id="hist"><div class="hint" style="text-align:center">Laster …</div></div>
+  <h2 class="sec" id="historikk">${t("hist.title")}</h2><p class="secsub">${t("hist.sub")}</p>
+  <div class="hist" id="hist"><div class="hint" style="text-align:center">${t("loading")}</div></div>
 
-  <h2 class="sec" id="faq">FAQ</h2><p class="secsub">Svar på vanlige spørsmål om post-kvante-beredskap</p>
+  <h2 class="sec" id="faq">${t("nav.faq")}</h2><p class="secsub">${t("faq.sub")}</p>
   ${faq()}`;
 
   $(".adv").addEventListener("change", e => { const c = e.target.closest(".chip"); if (c) c.classList.toggle("on", $("input", c).checked); });
   $("#f").addEventListener("submit", startScan);
-  api("/api/config").then(c => {
-    $("#profiles").innerHTML = profileChips(c.profiles);
-    const mode = c.mode === "public" ? "Offentlig modus: alle offentlige adresser + " : "Privat modus: ";
-    $("#cfg").textContent = `${mode}SCAN_ALLOW ${c.allow.join(", ")}${c.allow_domains?.length ? ` · domener ${c.allow_domains.join(", ")}` : ""} · maks ${c.max_hosts} verter per skann`;
-  }).catch(() => { });
+  if (CFG) {
+    $("#profiles").innerHTML = profileChips(CFG.profiles);
+    const mode = CFG.mode === "public" ? t("cfg.public") : t("cfg.private");
+    $("#cfg").textContent = `${mode}SCAN_ALLOW ${CFG.allow.join(", ")}${CFG.allow_domains?.length ? ` · ${t("cfg.domains")} ${CFG.allow_domains.join(", ")}` : ""} · ${t("cfg.max", { n: CFG.max_hosts })}`;
+  }
   loadHistory();
 }
 
-function profileChips(profiles) {
-  const keys = profiles ? Object.keys(profiles) : Object.keys(PROFILE);
+function profileChips(profiles, selected = defaultProfiles()) {
+  const keys = profiles ? Object.keys(profiles) : PROFILE_KEYS;
   return keys.map(k => {
-    const on = DEFAULT_PROFILES.includes(k);
-    const ports = profiles ? ` <span class="hint">${profiles[k].join("/")}</span>` : "";
-    return `<label class="chip ${on ? "on" : ""}"><input type="checkbox" value="${esc(k)}" ${on ? "checked" : ""}>${esc(PROFILE[k] || k)}${ports}</label>`;
+    const on = selected.includes(k);
+    const ports = profiles ? ` <span class="hint">${esc(profiles[k].join("/"))}</span>` : "";
+    return `<label class="chip ${on ? "on" : ""}"><input type="checkbox" value="${esc(k)}" ${on ? "checked" : ""}>${esc(profLabel(k))}${ports}</label>`;
   }).join("");
 }
 
 function qcards(a) {
   const dims = a ? Object.fromEntries(a.dimensions.map(d => [d.key, d.score])) : { hygiene: 45, hndl: 100, trust: 55, agility: 50, vendor: 70 };
-  const pre = a ? "Denne skannen" : "Eksempel";
-  return DIMS.map(([k, t, d, ic]) => `<div class="qcard q-${k}"><div class="ic">${ic}</div><h3>${t}</h3><p>${d}</p>
-      <div class="bottom">${dotGauge(dims[k], 74, { small: true })}<div><div class="hint">${pre}: <b style="color:var(--tx)">${dims[k]}</b> av 100</div>${pill(bandOf(dims[k]))}</div></div></div>`).join("")
-    + `<div class="qcard q-unver"><div class="ic">◌</div><h3>Hva som ikke kan verifiseres</h3><p>Områdene en nettverksskann ikke ser, listet så du kan lukke dem internt.</p>
-      <div class="bottom" style="display:block"><div class="hint" style="display:flex;justify-content:space-between">${pre}: <b style="color:var(--tx)">${a ? a.unverifiable.length : 8} områder</b>${pill("unver", "Ikke verifiserbart utenfra")}</div>
+  const pre = a ? t("q.this") : t("q.example");
+  return DIMS.map(([k, ic]) => `<div class="qcard q-${k}"><div class="ic">${ic}</div><h3>${t("dim." + k)}</h3><p>${t("dimd." + k)}</p>
+      <div class="bottom">${dotGauge(dims[k], 74, { small: true })}<div><div class="hint">${pre}: <b style="color:var(--tx)">${dims[k]}</b> ${t("gauge.of")}</div>${pill(bandOf(dims[k]))}</div></div></div>`).join("")
+    + `<div class="qcard q-unver"><div class="ic">◌</div><h3>${t("unv.title")}</h3><p>${t("unv.desc")}</p>
+      <div class="bottom" style="display:block"><div class="hint" style="display:flex;justify-content:space-between">${pre}: <b style="color:var(--tx)">${t("unv.areas", { n: a ? a.unverifiable.length : 8 })}</b>${pill("unver", t("unv.pill"))}</div>
       <div style="display:flex;gap:6px;margin-top:10px">${Array.from({ length: a ? Math.min(a.unverifiable.length, 10) : 8 }, (_, i) => `<i style="flex:1;height:5px;border-radius:9px;background:${i % 2 ? "var(--unver)" : "var(--medium)"}"></i>`).join("")}</div></div></div>`;
 }
 
 function faq() {
-  const q = [
-    ["Hva sjekker PQ-sjekk?", "Den finner web-, e-post-, VPN- og SSH-tjenester på målene du oppgir og sender hver av dem et lite sett standard klienthåndtrykk: ett per TLS-versjon og ett med post-kvante-grupper. For hver tjeneste registreres hvilken nøkkelutvekslingsgruppe serveren valgte, hvilke TLS-versjoner den godtar, og sertifikatet eller vertsnøkkelen den viser. For domener leses også DNSSEC og DKIM."],
-    ["Når regnes en server som post-kvante-klar?", "Bare når den faktisk velger en hybrid nøkkelutveksling som kombinerer en klassisk algoritme med ML-KEM – for eksempel X25519MLKEM768 i TLS 1.3, mlkem768x25519-sha256 eller sntrup761x25519 i SSH, eller ML-KEM som ekstra nøkkelutveksling (ADDKE) i IKEv2. At serveren «kjenner» algoritmen holder ikke; den må velge den."],
-    ["Er RSA eller ECC en sårbarhet?", "Ikke i dag. RSA- og ECC-nøkler regnes som overgangsrisiko, ikke som sårbarhet. Unntaket er svake varianter som RSA under 2048 bit, SHA-1-signaturer og utdaterte protokoller, som vises som aktuelle sårbarheter."],
-    ["Hva med nettverksutstyr og IoT?", "Flere leverandører har innført ML-KEM i IKEv2 (RFC 9370), f.eks. Cisco IOS XE 26.1+ og strongSwan 6+, og RFC 8784 PPK finnes på mange eldre plattformer som mellomløsning. SSH-vertsnøkler med RSA 1024 og TLS 1.0 på administrasjonsgrensesnitt er typiske funn på eldre bokser og innebygde enheter. Funnene har konfigurasjonseksempler for flere plattformer som du kan tilpasse."],
-    ["Belaster skannen systemene?", "Nei. Hver tjeneste får en håndfull håndtrykk, ingen innlogging, ingen exploits og ingen lasttesting. IKEv2-proben lager en halvåpen SA som responderen rydder bort etter vanlig timeout. Parallelliteten styres med SCAN_WORKERS."],
-    ["Hva kan ikke en nettverksskann se?", "Intern øst-vest-trafikk, IKEv1 og leverandørspesifikke VPN-tunneler, WireGuard, RADIUS/TACACS+, MACsec, klientsiden, lagrede data, intern PKI og HSM. Disse listes i rapportens siste seksjon slik at de kan verifiseres fra innsiden."],
-    ["Hvorfor bygger dere ClientHello selv?", "Da trenger ikke skanneserveren OpenSSL 3.5 for å teste ML-KEM, og vi kan tilby nøyaktig de gruppene vi vil teste. Proben stopper etter ServerHello, som avslører valgt gruppe uten at håndtrykket fullføres."],
-  ];
-  return `<div class="faq">${q.map((x, i) => `<details ${i === 0 ? "open" : ""}><summary>${x[0]}</summary><p>${x[1]}</p></details>`).join("")}</div>`;
+  return `<div class="faq">${[1, 2, 3, 4, 5, 6, 7, 8].map(i => `<details ${i === 1 ? "open" : ""}><summary>${t(`faq.${i}q`)}</summary><p>${t(`faq.${i}a`)}</p></details>`).join("")}</div>`;
 }
 
 async function loadHistory() {
@@ -173,17 +166,17 @@ async function loadHistory() {
     const rows = await api("/api/scans");
     $("#hist").innerHTML = rows.length ? rows.map(r => {
       const b = r.score != null ? bandOf(r.score) : null;
-      return `<a class="hrow" href="/scan/${r.id}" data-link>
+      return `<a class="hrow" href="/scan/${esc(r.id)}" data-link>
         <div>${r.score != null ? dotGauge(r.score, 48, { small: true }) : `<span class="hint">${esc(r.status)}</span>`}</div>
-        <div><div class="nm">${esc(r.name)}</div><div class="dt">${new Date(r.created).toLocaleString("nb-NO")}</div></div>
-        <div>${b ? pill(b) : r.status === "failed" ? `<span class="err">Feilet</span>` : `<span class="hint">${esc(r.status)} …</span>`}</div>
-        <div class="dt">${r.services ?? "–"} tjenester</div><div class="dt mono">${r.id}</div></a>`;
-    }).join("") : `<div class="hint" style="text-align:center">Ingen skann ennå.</div>`;
+        <div><div class="nm">${esc(r.name)}</div><div class="dt">${new Date(r.created).toLocaleString(LOCALE())}</div></div>
+        <div>${b ? pill(b) : r.status === "failed" ? `<span class="err">${t("hist.failed")}</span>` : `<span class="hint">${esc(r.status)} …</span>`}</div>
+        <div class="dt">${r.services ?? "–"} ${t("services")}</div><div class="dt mono">${esc(r.id)}</div></a>`;
+    }).join("") : `<div class="hint" style="text-align:center">${t("hist.none")}</div>`;
     const last = rows.find(r => r.status === "done");
     if (last) {
-      const d = await api(`/api/scans/${last.id}`);
+      const d = await api(`/api/scans/${encodeURIComponent(last.id)}?${qs()}`);
       $("#qcards").innerHTML = qcards(d.result.analysis);
-      $("#qsub").innerHTML = `Siste skann: <b>${esc(last.name)}</b>`;
+      $("#qsub").innerHTML = t("q.last", { name: esc(last.name) });
     }
   } catch (e) { $("#hist").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
@@ -204,19 +197,19 @@ function alertBox(m) { const d = document.createElement("div"); d.className = "e
 /* ------------------------------------------------------------ skann */
 async function showScan(id) {
   let d;
-  try { d = await api(`/api/scans/${id}`); } catch (e) { app.innerHTML = `<div class="progress"><h2>Fant ikke skannet</h2><a class="btn" href="/" data-link>Tilbake</a></div>`; return; }
+  try { d = await api(`/api/scans/${encodeURIComponent(id)}?${qs()}`); } catch (e) { app.innerHTML = `<div class="progress"><h2>${t("scan.notfound")}</h2><a class="btn" href="/" data-link>${t("back")}</a></div>`; return; }
   if (d.status === "done") return renderReport(d);
-  if (d.status === "failed") { app.innerHTML = `<div class="progress"><h2>Skannet feilet</h2><p class="err">${esc(d.error)}</p><a class="btn" href="/" data-link>Ny skann</a></div>`; return; }
+  if (d.status === "failed") { app.innerHTML = `<div class="progress"><h2>${t("scan.failed")}</h2><p class="err">${esc(d.error)}</p><a class="btn" href="/" data-link>${t("nav.new")}</a></div>`; return; }
   const p = d.progress || {};
-  const phases = ["discover", "ports", "probe", "dns"], labels = ["Oppdager", "Portsjekk", "Håndtrykk", "DNSSEC/DKIM"];
+  const phases = ["discover", "ports", "probe", "dns"], labels = phases.map(x => t("ph." + x));
   const pi = Math.max(0, phases.indexOf(p.phase));
   const pct = p.total ? (pi * 25 + 25 * (p.done / p.total)) : pi * 25 + 3;
   const first = !$(".progress");
-  if (first) app.innerHTML = `<div class="progress"><h1 style="letter-spacing:-.02em">Skanner <span class="mono" style="color:var(--accent2)">${esc(d.name)}</span></h1>
+  if (first) app.innerHTML = `<div class="progress"><h1 style="letter-spacing:-.02em">${t("scanning")} <span class="mono" style="color:var(--accent2)">${esc(d.name)}</span></h1>
      <div class="phases" id="ph"></div><div class="bar"><i id="pb" style="width:0"></i></div><div class="muted" id="pm"></div><div class="ticker" id="tk"></div></div>`;
   $("#ph").innerHTML = labels.map((l, i) => `<span class="${i < pi ? "ok" : i === pi ? "on" : ""}">${i < pi ? "✓ " : ""}${l}</span>`).join("");
   $("#pb").style.width = Math.min(99, pct) + "%";
-  $("#pm").textContent = d.status === "queued" ? "I kø …" : (p.msg || "Starter …");
+  $("#pm").textContent = d.status === "queued" ? t("queued") : (p.msg || t("starting"));
   $("#tk").innerHTML = (p.log || []).slice(-12).reverse().map(l => `<div>${esc(l)}</div>`).join("");
   pollTimer = setTimeout(() => showScan(id), 1200);
 }
@@ -226,49 +219,52 @@ function renderReport(d) {
   window.scrollTo(0, 0);
   const R = d.result, A = R.analysis, S = R.services;
   const b = A.band.key, kc = A.kex_counts, tot = S.length || 1;
-  const sections = ["Sammendrag og score per dimensjon", "Funn: sårbarheter og overgangsrisiko", "Hvor risikoen sitter",
-    "Kryptografisk inventar", "Eksponeringssignaler", "Tiltaksplan mot offisielle frister", "Hva vi ikke kan verifisere, og metode"];
+  const sections = [1, 2, 3, 4, 5, 6, 7].map(i => t("sec." + i));
+  const sid = encodeURIComponent(d.id);
+  const systems = CFG?.itsm || [{ id: "generic", label: "Generic" }];
   app.innerHTML = `
-  <div class="rhead"><div><div class="meta">Post-Quantum Readiness-rapport</div><h1>${esc(d.name)}</h1>
-     <div class="meta">${new Date(d.created).toLocaleString("nb-NO")} · ${S.length} tjenester av ${R.candidates} kandidater · ${R.duration_s} s</div></div>
-    <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap">
-      <a class="btn ghost" href="/api/scans/${d.id}/services.csv">CSV</a><a class="btn ghost" href="/api/scans/${d.id}/export.json">JSON</a>
-      <button class="btn ghost" id="fp">Kopier som Footprints-sak</button><button class="btn ghost" id="prt">Skriv ut / PDF</button>
-      <button class="btn ghost" id="rescan">Skann på nytt</button></div></div>
+  <div class="rhead"><div><div class="meta">${t("r.kicker")}</div><h1>${esc(d.name)}</h1>
+     <div class="meta">${new Date(d.created).toLocaleString(LOCALE())} · ${esc(t("r.meta", { n: S.length, c: R.candidates, s: R.duration_s }))}</div></div>
+    <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <a class="btn ghost" href="/api/scans/${sid}/services.csv?${qs()}">CSV</a><a class="btn ghost" href="/api/scans/${sid}/export.json?${qs()}">JSON</a>
+      <select class="inp" id="itsm" aria-label="${t("set.itsm")}">${systems.map(x => `<option value="${esc(x.id)}" ${x.id === ITSM() ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
+      <button class="btn ghost" id="fp">${t("r.ticket")}</button><a class="btn ghost" id="fpcsv" href="#">${t("r.ticketcsv")}</a>
+      <button class="btn ghost" id="prt">${t("r.print")}</button>
+      <button class="btn ghost" id="rescan">${t("r.rescan")}</button></div></div>
   <div class="rlayout">
     <nav class="toc">${sections.map((s, i) => `<a href="#s${i + 1}"><b>0${i + 1}</b>${s}</a>`).join("")}</nav>
     <div>
     <section class="rs" id="s1"><h2><small>01</small>${sections[0]}</h2>
       <div class="summary">
         <div class="gaugebox">${dotGauge(A.score, 220)}<div style="margin:6px 0">${pill(b, A.band.label)}</div>
-          <div class="hint" style="margin-bottom:10px">Vektet over fem dimensjoner</div>${legend()}</div>
+          <div class="hint" style="margin-bottom:10px">${t("r.weighted")}</div>${legend()}</div>
         <div class="dims">${A.dimensions.map(x => `<div class="d"><div class="top"><span>${esc(x.label)}</span><span>${x.score}</span></div>
           <div class="track"><i style="width:${Math.max(2, x.score)}%;background:${BAND_COLOR[x.band.key]}"></i></div>
-          <div class="sm">${x.band.label}, vekt ${x.weight} %</div></div>`).join("")}</div>
+          <div class="sm">${esc(x.band.label)}, ${t("r.weight")} ${x.weight} %</div></div>`).join("")}</div>
       </div>
-      <div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between"><b>Nøkkelutveksling på alle ${S.length} tjenester</b><span class="hint">valgt av serveren</span></div>
-        <div class="kexbar">${["hybrid", "draft", "classical", "unverifiable"].map(k => `<i title="${STATE[k].label}: ${kc[k]}" style="width:${kc[k] / tot * 100}%;background:${STATE[k].color}"></i>`).join("")}</div>
-        <div class="legend">${["hybrid", "classical", "draft", "unverifiable"].filter(k => kc[k] || k !== "draft").map(k => `<span><i class="dot" style="background:${STATE[k].color}"></i>${STATE[k].label} <b>${kc[k]}</b></span>`).join("")}</div></div>
+      <div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between"><b>${t("r.kexall", { n: S.length })}</b><span class="hint">${t("r.chosen")}</span></div>
+        <div class="kexbar">${["hybrid", "draft", "classical", "unverifiable"].map(k => `<i title="${stateLabel(k)}: ${kc[k]}" style="width:${kc[k] / tot * 100}%;background:${STATE_COLOR[k]}"></i>`).join("")}</div>
+        <div class="legend">${["hybrid", "classical", "draft", "unverifiable"].filter(k => kc[k] || k !== "draft").map(k => `<span><i class="dot" style="background:${STATE_COLOR[k]}"></i>${stateLabel(k)} <b>${kc[k]}</b></span>`).join("")}</div></div>
       <div class="kpis">
-        <div class="kpi"><div class="v" style="color:var(--hybrid)">${Math.round(kc.hybrid / tot * 100)} %</div><div class="l">med hybrid PQ</div></div>
-        <div class="kpi"><div class="v">${A.findings.filter(f => f.kind === "vuln").length}</div><div class="l">aktuelle sårbarheter</div></div>
-        <div class="kpi"><div class="v">${A.findings.filter(f => f.kind === "transition").length}</div><div class="l">overgangsrisikoer</div></div>
-        <div class="kpi"><div class="v">${S.filter(s => s.vendor_detected).length}</div><div class="l">leverandørbokser identifisert</div></div></div>
+        <div class="kpi"><div class="v" style="color:var(--hybrid)">${Math.round(kc.hybrid / tot * 100)} %</div><div class="l">${t("kpi.hybrid")}</div></div>
+        <div class="kpi"><div class="v">${A.findings.filter(f => f.kind === "vuln").length}</div><div class="l">${t("kpi.vuln")}</div></div>
+        <div class="kpi"><div class="v">${A.findings.filter(f => f.kind === "transition").length}</div><div class="l">${t("kpi.trans")}</div></div>
+        <div class="kpi"><div class="v">${S.filter(s => s.vendor_detected).length}</div><div class="l">${t("kpi.vendor")}</div></div></div>
     </section>
 
     <section class="rs" id="s2"><h2><small>02</small>${sections[1]}</h2>
-      ${A.findings.length ? A.findings.map((f, i) => `<details class="finding" ${i < 2 ? "open" : ""}><summary><span class="fid">${f.id}</span>${pill(f.kind, KIND[f.kind])}
-        <span class="ttl">${esc(f.title)}</span><span class="cnt">${f.count} ${f.count === 1 ? "treff" : "treff"}</span></summary>
+      ${A.findings.length ? A.findings.map((f, i) => `<details class="finding" ${i < 2 ? "open" : ""}><summary><span class="fid">${f.id}</span>${pill(f.kind, t("kind." + f.kind))}
+        <span class="ttl">${esc(f.title)}</span><span class="cnt">${f.count} ${t(f.count === 1 ? "hit" : "hits")}</span></summary>
         <div class="body">${f.detail ? `<p>${esc(f.detail)}</p>` : ""}<div class="tags">${f.targets.map(t => `<span class="tag">${esc(svcLabel(S, t))}</span>`).join("")}</div>
-        <p><b>Tiltak:</b> ${esc(f.fix)} <span class="hint">· frist ${f.bucket} dager</span></p>
-        ${(f.examples || (f.cisco ? [{ platform: "Cisco", config: f.cisco }] : [])).map(x => `<div class="hint" style="margin-top:8px">${esc(x.platform)}</div><pre class="cli"><button class="cp">Kopier</button>${esc(x.config)}</pre>`).join("")}</div></details>`).join("") : `<div class="card muted">Ingen funn.</div>`}
+        <p><b>${t("fix")}:</b> ${esc(f.fix)} <span class="hint">· ${t("due", { n: f.bucket })}</span></p>
+        ${(f.examples || (f.cisco ? [{ platform: "Cisco", config: f.cisco }] : [])).map(x => `<div class="hint" style="margin-top:8px">${esc(x.platform)}</div><pre class="cli"><button class="cp">${t("copy")}</button><code>${esc(x.config)}</code></pre>`).join("")}</div></details>`).join("") : `<div class="card muted">${t("nofindings")}</div>`}
     </section>
 
     <section class="rs" id="s3"><h2><small>03</small>${sections[2]}</h2>
       <div class="card">${matrixHtml(A.matrix)}</div>
       <div class="card" style="margin-top:14px">
-        <div class="filters" id="flt">${["alle", "hybrid", "classical", "unverifiable"].map((k, i) => `<span class="chip ${i ? "" : "on"}" data-f="${k}">${k === "alle" ? "Alle" : STATE[k].label}</span>`).join("")}
-          <input class="inp" id="srch" placeholder="Filtrer host/IP …" style="margin-left:auto"></div>
+        <div class="filters" id="flt">${["alle", "hybrid", "classical", "unverifiable"].map((k, i) => `<span class="chip ${i ? "" : "on"}" data-f="${k}">${k === "alle" ? t("flt.all") : stateLabel(k)}</span>`).join("")}
+          <input class="inp" id="srch" placeholder="${t("flt.search")}" style="margin-left:auto"></div>
         <div style="overflow-x:auto"><table class="svc" id="tbl"></table></div></div>
     </section>
 
@@ -277,35 +273,32 @@ function renderReport(d) {
     <section class="rs" id="s5"><h2><small>05</small>${sections[4]}</h2><div class="grid6" style="grid-template-columns:repeat(2,1fr)">${qcards(A)}</div></section>
 
     <section class="rs" id="s6"><h2><small>06</small>${sections[5]}</h2>
-      <div class="plan">${A.plan.map(p => `<div class="card col"><h3><span>${p.days} dager</span><span class="hint">${new Date(p.due).toLocaleDateString("nb-NO")}</span></h3>
-        <ul style="padding-left:16px;margin:0">${p.items.map(i => `<li><b>${i.id}</b>${esc(i.title)}</li>`).join("")}${p.baseline.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
-      <div class="card" style="margin-top:14px"><h3>Offisielle frister</h3><div class="timeline">${A.deadlines.map(x => `<div class="t"><b>${x.when}</b>${esc(x.who)}<br><span class="hint">${esc(x.what)}</span></div>`).join("")}</div></div>
+      <div class="plan">${A.plan.map(p => `<div class="card col"><h3><span>${t("days", { n: p.days })}</span><span class="hint">${new Date(p.due).toLocaleDateString(LOCALE())}</span></h3>
+        <ul style="padding-left:16px;margin:0">${p.items.map(i => `<li><b>${esc(i.id)}</b>${esc(i.title)}</li>`).join("")}${p.baseline.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
+      <div class="card" style="margin-top:14px"><h3>${t("deadlines")}</h3><div class="timeline">${A.deadlines.map(x => `<div class="t"><b>${esc(x.when)}</b>${esc(x.who)}<br><span class="hint">${esc(x.what)}</span></div>`).join("")}</div></div>
     </section>
 
     <section class="rs" id="s7"><h2><small>07</small>${sections[6]}</h2>
-      <div class="card"><ul class="unv">${A.unverifiable.map(u => `<li>${pill("unver", "Ikke verifisert")}<b>${esc(u.area)}</b><span class="how">${esc(u.how)}</span></li>`).join("")}</ul></div>
-      ${R.domain_info.skipped?.length ? `<div class="card" style="margin-top:14px"><h3>Hoppet over</h3><div class="tags">${R.domain_info.skipped.map(s => `<span class="tag">${esc(s)}</span>`).join("")}</div></div>` : ""}
-      <div class="card muted" style="margin-top:14px;font-size:14px"><h3>Metode</h3>
-        <p><b>TLS:</b> egenbygd ClientHello som tilbyr X25519MLKEM768, SecP384r1MLKEM1024, SecP256r1MLKEM768, ML-KEM og klassiske grupper, med gyldig ML-KEM-768-nøkkel i key_share. Gruppen i ServerHello/HelloRetryRequest avgjør. Separate prober for SSLv3 til TLS 1.3. Sertifikatkjeden hentes med et vanlig håndtrykk.</p>
-        <p><b>SSH:</b> serverens KEXINIT leses ukryptert etter banner. Vertsnøkler hentes ved å fullføre nøkkelutvekslingen – uten innlogging.</p>
-        <p><b>IKEv2:</b> IKE_SA_INIT med forslag som inneholder ADDKE1 = ML-KEM-768/1024 (RFC 9370, draft-ietf-ipsecme-ikev2-mlkem) og klassisk fallback. COOKIE og INVALID_KE_PAYLOAD håndteres. En egen probe sjekker om DH-gruppe 1/2/5 godtas.</p>
-        <p><b>Score:</b> 0–100 der 100 er høyest risiko. Vekter: hygiene 21 %, høst-nå-dekrypter-senere 40 % (vektet etter kanalverdi: VPN > SSH > admin/LDAPS > e-post > web), PKI 13 %, smidighet 13 %, leverandør 13 %.</p></div>
+      <div class="card"><ul class="unv">${A.unverifiable.map(u => `<li>${pill("unver", t("unv.short"))}<b>${esc(u.area)}</b><span class="how">${esc(u.how)}</span></li>`).join("")}</ul></div>
+      ${R.domain_info.skipped?.length ? `<div class="card" style="margin-top:14px"><h3>${t("skipped")}</h3><div class="tags">${R.domain_info.skipped.map(s => `<span class="tag">${esc(s)}</span>`).join("")}</div></div>` : ""}
+      <div class="card muted" style="margin-top:14px;font-size:14px"><h3>${t("method")}</h3>
+        ${["tls", "ssh", "ike", "score"].map(k => `<p>${t("m." + k)}</p>`).join("")}</div>
     </section>
     </div></div>`;
 
   // tabell
   let filter = "alle", sortKey = "id", sortDir = 1;
-  const cols = [["id", "ID"], ["host", "Host"], ["port", "Port"], ["channel", "Kanal"], ["kex_state", "Tilstand"], ["kex_group", "Nøkkelutveksling"], ["tls", "TLS"], ["key", "Nøkkel"], ["vendor_detected", "Leverandør"]];
+  const cols = [["id", "id"], ["host", "host"], ["port", "port"], ["channel", "channel"], ["kex_state", "state"], ["kex_group", "kex"], ["tls", "tls"], ["key", "key"], ["vendor_detected", "vendor"]].map(([k, l]) => [k, t("col." + l)]);
   const val = (s, k) => k === "tls" ? tlsSummary(s) : k === "key" ? keySummary(s) : s[k] ?? "";
   function drawTable() {
     const q = ($("#srch").value || "").toLowerCase();
     const rows = S.filter(s => (filter === "alle" || (filter === "hybrid" ? ["hybrid", "pq"].includes(s.kex_state) : s.kex_state === filter))
       && (!q || `${s.host} ${s.ip}`.toLowerCase().includes(q)))
-      .sort((a, b) => String(val(a, sortKey)).localeCompare(String(val(b, sortKey)), "nb", { numeric: true }) * sortDir);
+      .sort((a, b) => String(val(a, sortKey)).localeCompare(String(val(b, sortKey)), LANG(), { numeric: true }) * sortDir);
     $("#tbl").innerHTML = `<tr>${cols.map(([k, l]) => `<th data-k="${k}">${l}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>` +
-      rows.map(s => `<tr class="r" data-id="${s.id}"><td class="mono">${s.id}</td><td>${esc(s.host)}${s.host !== s.ip ? `<div class="hint mono">${esc(s.ip)}</div>` : ""}</td>
-        <td class="mono">${s.port}${s.transport === "udp" ? "/udp" : ""}</td><td>${CHAN[s.channel] || s.channel}</td>
-        <td><span class="st"><i class="dot" style="background:${STATE[s.kex_state]?.color}"></i>${STATE[s.kex_state]?.label}</span></td>
+      rows.map(s => `<tr class="r" data-id="${esc(s.id)}"><td class="mono">${esc(s.id)}</td><td>${esc(s.host)}${s.host !== s.ip ? `<div class="hint mono">${esc(s.ip)}</div>` : ""}</td>
+        <td class="mono">${s.port}${s.transport === "udp" ? "/udp" : ""}</td><td>${esc(chanLabel(s.channel))}</td>
+        <td><span class="st"><i class="dot" style="background:${STATE_COLOR[s.kex_state] || "var(--unver)"}"></i>${esc(stateLabel(s.kex_state))}</span></td>
         <td class="mono" style="font-size:12px">${esc(s.kex_group || "–")}</td><td>${esc(tlsSummary(s))}</td><td>${esc(keySummary(s))}</td><td>${esc(s.vendor_detected || "")}</td></tr>`).join("");
   }
   drawTable();
@@ -319,8 +312,17 @@ function renderReport(d) {
   });
   $("#flt").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; $$("#flt .chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); filter = c.dataset.f; drawTable(); });
   $("#srch").addEventListener("input", drawTable);
-  app.addEventListener("click", e => { const b = e.target.closest("button.cp"); if (!b) return; navigator.clipboard?.writeText(b.parentElement.textContent.replace(/^Kopier/, "")); b.textContent = "Kopiert"; });
-  $("#fp").addEventListener("click", async () => { const t = await (await fetch(`/api/scans/${d.id}/footprints.txt`)).text(); await navigator.clipboard?.writeText(t); $("#fp").textContent = "Kopiert ✓"; });
+  app.addEventListener("click", e => { const b = e.target.closest("button.cp"); if (!b) return; const c = $("code", b.parentElement); navigator.clipboard?.writeText(c ? c.textContent : ""); b.textContent = t("copied"); });
+  const ticketUrl = fmt => `/api/scans/${sid}/ticket?${qs(`system=${encodeURIComponent($("#itsm").value)}&format=${fmt}`)}`;
+  const syncCsv = () => { $("#fpcsv").href = ticketUrl("csv"); $("#fp").textContent = t("r.ticket"); };
+  syncCsv();
+  $("#itsm").addEventListener("change", syncCsv);
+  $("#fp").addEventListener("click", async () => {
+    const r = await fetch(ticketUrl("text"));
+    if (!r.ok) return;
+    await navigator.clipboard?.writeText(await r.text());
+    $("#fp").textContent = t("r.copied");
+  });
   $("#prt").addEventListener("click", () => window.print());
   $("#rescan").addEventListener("click", async () => { const r = await api("/api/scans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...d.request, name: d.name }) }); go(`/scan/${r.id}`); });
 
@@ -343,27 +345,27 @@ function keySummary(s) {
 function detailHtml(s) {
   const kv = (k, v) => v ? `<div><b style="color:var(--tx)">${k}:</b> ${v}</div>` : "";
   let h = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 20px">`;
-  if (s.hybrid_probe) h += kv("Hybrid-probe", esc(`${s.hybrid_probe.version}, gruppe ${s.hybrid_probe.group}${s.hybrid_probe.hrr ? " (HelloRetryRequest)" : ""}, ${s.hybrid_probe.cipher}`));
-  if (s.negotiated_cipher) h += kv("Forhandlet", esc(`${s.negotiated_version} ${s.negotiated_cipher}`));
-  if (s.server_header) h += kv("Server", esc(s.server_header));
-  if (s.weak_ciphers) h += kv("Svake chiffer", esc(s.weak_ciphers.join(", ")));
-  if (s.banner) h += kv("Banner", `<span class="mono">${esc(s.banner)}</span>`);
+  if (s.hybrid_probe) h += kv(t("d.hybrid"), esc(`${s.hybrid_probe.version}, ${t("d.group")} ${s.hybrid_probe.group}${s.hybrid_probe.hrr ? " (HelloRetryRequest)" : ""}, ${s.hybrid_probe.cipher}`));
+  if (s.negotiated_cipher) h += kv(t("d.negotiated"), esc(`${s.negotiated_version} ${s.negotiated_cipher}`));
+  if (s.server_header) h += kv(t("d.server"), esc(s.server_header));
+  if (s.weak_ciphers) h += kv(t("d.weak"), esc(s.weak_ciphers.join(", ")));
+  if (s.banner) h += kv(t("d.banner"), `<span class="mono">${esc(s.banner)}</span>`);
   if (s.kex) h += kv("SSH KEX", `<span class="mono">${esc(s.kex.join(", "))}</span>`);
-  if (s.hostkey) h += kv("Vertsnøkkelalg.", `<span class="mono">${esc(s.hostkey.join(", "))}</span>`);
-  if (s.enc_s2c) h += kv("Chiffer", `<span class="mono">${esc(s.enc_s2c.join(", "))}</span>`);
+  if (s.hostkey) h += kv(t("d.hostkey"), `<span class="mono">${esc(s.hostkey.join(", "))}</span>`);
+  if (s.enc_s2c) h += kv(t("d.cipher"), `<span class="mono">${esc(s.enc_s2c.join(", "))}</span>`);
   if (s.mac_s2c) h += kv("MAC", `<span class="mono">${esc(s.mac_s2c.join(", "))}</span>`);
-  if (s.chosen) h += kv("IKE valgt", esc(Object.entries(s.chosen).filter(([k, v]) => v && k !== "dh_id").map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" · ")));
-  if (s.chosen) h += kv("RFC 9242 / fragmentering", `${s.intermediate ? "ja" : "nei"} / ${s.fragmentation ? "ja" : "nei"}`);
-  if (s.weak_accepted) h += kv("Godtok svakt forslag", esc(`${s.weak_accepted.encr} / ${s.weak_accepted.dh}`));
-  if (s.scores) h += kv("Delscore", esc(Object.entries(s.scores).filter(([, v]) => v != null).map(([k, v]) => `${k} ${v}`).join(" · ")));
+  if (s.chosen) h += kv(t("d.ike"), esc(Object.entries(s.chosen).filter(([k, v]) => v && k !== "dh_id").map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" · ")));
+  if (s.chosen) h += kv(t("d.frag"), `${s.intermediate ? t("yes") : t("no")} / ${s.fragmentation ? t("yes") : t("no")}`);
+  if (s.weak_accepted) h += kv(t("d.weakacc"), esc(`${s.weak_accepted.encr} / ${s.weak_accepted.dh}`));
+  if (s.scores) h += kv(t("d.sub"), esc(Object.entries(s.scores).filter(([, v]) => v != null).map(([k, v]) => `${k} ${v}`).join(" · ")));
   h += `</div>`;
-  if (s.chain?.length) h += `<div style="margin-top:8px"><b style="color:var(--tx)">Sertifikatkjede</b>${s.chain.map((c, i) =>
-    `<div class="mono" style="font-size:12px">${i}: ${esc(c.subject)} ← ${esc(c.issuer)} · ${esc(c.key.label)} · ${esc(c.sig_hash)} · ${c.lifetime_days} d levetid · ${c.expired ? '<span class="err">UTLØPT</span>' : `${c.days_left} d igjen`}${c.self_signed ? " · selvsignert" : ""}</div>`).join("")}</div>`;
+  if (s.chain?.length) h += `<div style="margin-top:8px"><b style="color:var(--tx)">${t("d.chain")}</b>${s.chain.map((c, i) =>
+    `<div class="mono" style="font-size:12px">${i}: ${esc(c.subject)} ← ${esc(c.issuer)} · ${esc(c.key.label)} · ${esc(c.sig_hash)} · ${c.lifetime_days} ${t("d.lifetime")} · ${c.expired ? `<span class="err">${t("d.expired")}</span>` : t("d.left", { n: c.days_left })}${c.self_signed ? ` · ${t("d.self")}` : ""}</div>`).join("")}</div>`;
   if (s.errors?.length) h += `<div class="hint" style="margin-top:6px">${s.errors.map(esc).join(" · ")}</div>`;
   return h;
 }
 function matrixHtml(M) {
-  if (!M.channels.length) return `<div class="hint">Ingen tjenester.</div>`;
+  if (!M.channels.length) return `<div class="hint">${t("mx.none")}</div>`;
   const max = Math.max(1, ...M.channels.flatMap(c => M.states.map(s => M.grid[c][s])));
   const cell = (st, n) => {
     const a = n ? 0.18 + 0.82 * n / max : 0;
@@ -371,9 +373,9 @@ function matrixHtml(M) {
     return `<div class="c" style="background:rgba(${base},${a.toFixed(2)});color:${n ? "#fff" : "var(--tx3)"}">${n || "·"}</div>`;
   };
   return `<div class="matrix" style="grid-template-columns:140px repeat(${M.states.length},1fr)">
-    <div></div>${M.states.map(s => `<div class="h">${STATE[s].label}</div>`).join("")}
-    ${M.channels.map(c => `<div class="rl">${CHAN[c] || c}</div>${M.states.map(s => cell(s, M.grid[c][s])).join("")}`).join("")}</div>
-    <div class="hint" style="margin-top:10px">Rader er sortert etter kanalverdi: øverste rader veier tyngst i «høst nå, dekrypter senere».</div>`;
+    <div></div>${M.states.map(s => `<div class="h">${esc(stateLabel(s))}</div>`).join("")}
+    ${M.channels.map(c => `<div class="rl">${esc(chanLabel(c))}</div>${M.states.map(s => cell(s, M.grid[c][s])).join("")}`).join("")}</div>
+    <div class="hint" style="margin-top:10px">${t("mx.hint")}</div>`;
 }
 function inventoryHtml(I) {
   const kexColor = k => /MLKEM|mlkem|sntrup|ML-KEM/.test(k) ? "var(--hybrid)" : "var(--classical)";
@@ -383,19 +385,53 @@ function inventoryHtml(I) {
   let dom = "";
   for (const [d, info] of Object.entries(I.domains || {})) {
     const ds = info.dnssec || {};
-    dom += `<div class="hb"><b>${esc(d)}</b> · DNSSEC: ${ds.signed ? esc(ds.algorithms.join(", ")) : "ikke signert"}<br>
-      DKIM: ${(info.dkim || []).length ? info.dkim.map(k => `<span class="tag ${k.bits && k.bits < 2048 ? "err" : ""}">${esc(k.selector)} ${k.revoked ? "tilbakekalt" : (k.bits || "?") + " bit"}</span>`).join(" ") : "ingen kjente selektorer funnet"}</div>`;
+    dom += `<div class="hb"><b>${esc(d)}</b> · DNSSEC: ${ds.signed ? esc(ds.algorithms.join(", ")) : t("inv.unsigned")}<br>
+      DKIM: ${(info.dkim || []).length ? info.dkim.map(k => `<span class="tag ${k.bits && k.bits < 2048 ? "err" : ""}">${esc(k.selector)} ${k.revoked ? t("inv.revoked") : esc(k.bits || "?") + " bit"}</span>`).join(" ") : t("inv.nodkim")}</div>`;
   }
   return `<div class="inv">
-    <div class="card"><h3>Nøkkelutvekslingsgrupper</h3>${hbars(I.kex_groups, kexColor)}</div>
-    <div class="card"><h3>TLS-versjoner som godtas</h3>${hbars(I.tls_versions, verColor)}</div>
-    <div class="card"><h3>Sertifikatnøkler (blad)</h3>${hbars(I.cert_keys, keyColor)}</div>
-    <div class="card"><h3>Sertifikatlevetid</h3>${hbars(I.lifetimes, k => k.startsWith("≤ 100") ? "var(--low)" : k.startsWith("≤ 398") ? "var(--medium)" : "var(--elevated)")}</div>
-    <div class="card"><h3>SSH-nøkkelutveksling (tilbudt)</h3>${hbars(I.ssh_kex, sshColor)}</div>
-    <div class="card"><h3>SSH-vertsnøkler</h3>${hbars(I.ssh_hostkeys, k => /rsa (512|768|1024)$/.test(k) ? "var(--high)" : "var(--medium)")}</div>
-    <div class="card"><h3>IKEv2 (valgt forslag)</h3>${hbars(I.ike, kexColor)}</div>
-    <div class="card"><h3>Leverandører / plattform</h3>${hbars(I.vendors, "var(--unver)")}</div>
-    ${dom ? `<div class="card" style="grid-column:1/-1"><h3>DNS: DNSSEC og DKIM</h3>${dom}</div>` : ""}</div>`;
+    <div class="card"><h3>${t("inv.kex")}</h3>${hbars(I.kex_groups, kexColor)}</div>
+    <div class="card"><h3>${t("inv.tls")}</h3>${hbars(I.tls_versions, verColor)}</div>
+    <div class="card"><h3>${t("inv.cert")}</h3>${hbars(I.cert_keys, keyColor)}</div>
+    <div class="card"><h3>${t("inv.life")}</h3>${hbars(I.lifetimes, k => k.startsWith("≤ 100") ? "var(--low)" : k.startsWith("≤ 398") ? "var(--medium)" : "var(--elevated)")}</div>
+    <div class="card"><h3>${t("inv.sshkex")}</h3>${hbars(I.ssh_kex, sshColor)}</div>
+    <div class="card"><h3>${t("inv.sshhost")}</h3>${hbars(I.ssh_hostkeys, k => /rsa (512|768|1024)$/.test(k) ? "var(--high)" : "var(--medium)")}</div>
+    <div class="card"><h3>${t("inv.ike")}</h3>${hbars(I.ike, kexColor)}</div>
+    <div class="card"><h3>${t("inv.vendors")}</h3>${hbars(I.vendors, "var(--unver)")}</div>
+    ${dom ? `<div class="card" style="grid-column:1/-1"><h3>${t("inv.dns")}</h3>${dom}</div>` : ""}</div>`;
 }
 
-route();
+/* ------------------------------------------------------------ innstillinger */
+function applyChrome() {
+  document.documentElement.lang = LANG() === "en" ? "en" : "no";
+  document.title = t("title");
+  $$("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+}
+function openSettings() {
+  const dlg = $("#settings");
+  const langs = CFG?.langs || ["nb", "en"];
+  const systems = CFG?.itsm || [{ id: "generic", label: "Generic" }];
+  dlg.innerHTML = `<form method="dialog" class="setform">
+    <h2>${t("set.title")}</h2>
+    <label>${t("set.lang")} <select class="inp" id="s-lang">${langs.map(l => `<option value="${esc(l)}" ${l === LANG() ? "selected" : ""}>${l === "en" ? "English" : "Norsk (bokmål)"}</option>`).join("")}</select></label>
+    <label>${t("set.itsm")} <select class="inp" id="s-itsm">${systems.map(x => `<option value="${esc(x.id)}" ${x.id === ITSM() ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>
+    <div class="hint">${t("set.itsmhint")}</div>
+    <label>${t("set.profiles")}</label><div class="row" id="s-prof">${profileChips(CFG?.profiles || null)}</div>
+    <div class="hint">${t("set.local")}</div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn ghost" value="reset" type="submit">${t("set.reset")}</button>
+      <button class="btn ghost" value="cancel" type="submit">${t("set.cancel")}</button>
+      <button class="btn" value="save" type="submit">${t("set.save")}</button></div></form>`;
+  $("#s-prof").addEventListener("change", e => { const c = e.target.closest(".chip"); if (c) c.classList.toggle("on", $("input", c).checked); });
+  dlg.onclose = () => {
+    if (dlg.returnValue === "save") {
+      const profiles = $$("#s-prof input:checked").map(i => i.value);
+      SET = { lang: $("#s-lang").value, itsm: $("#s-itsm").value, profiles };
+    } else if (dlg.returnValue === "reset") SET = {};
+    else return;
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SET)); } catch { /* privat modus */ }
+    route();
+  };
+  dlg.showModal();
+}
+
+api("/api/config").then(c => { CFG = c; }).catch(() => { }).finally(route);

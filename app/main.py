@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import copy
 import json
 import os
 import secrets
@@ -17,6 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import itsm
 from .scanner import engine, scoring
 
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
@@ -26,6 +28,11 @@ STATIC = Path(__file__).parent / "static"
 USER = os.environ.get("PQ_USER", "")
 PASS = os.environ.get("PQ_PASS", "")
 MAX_PARALLEL = int(os.environ.get("MAX_PARALLEL_SCANS", "2"))
+LANGS = ("nb", "en")
+DEFAULT_LANG = os.environ.get("DEFAULT_LANG", "nb").strip().lower()
+DEFAULT_LANG = DEFAULT_LANG if DEFAULT_LANG in LANGS else "nb"
+DEFAULT_ITSM = os.environ.get("DEFAULT_ITSM", itsm.DEFAULT).strip().lower()
+DEFAULT_ITSM = DEFAULT_ITSM if DEFAULT_ITSM in itsm.SYSTEMS else itsm.DEFAULT
 
 app = FastAPI(title="PQ-sjekk", docs_url="/api/docs", redoc_url=None)
 _lock = threading.Lock()
@@ -86,7 +93,7 @@ def _worker(sid: str, req: ScanRequest):
             c.execute("UPDATE scans SET status='running' WHERE id=?", (sid,))
         try:
             raw = engine.run_scan(req.targets, req.profiles, req.extra_ports, req.discover, progress)
-            analysis = scoring.analyze(raw, date.today())
+            analysis = scoring.analyze(raw, date.today(), DEFAULT_LANG)
             result = {**raw, "analysis": analysis}
             with db() as c:
                 c.execute("""UPDATE scans SET status='done', finished=?, score=?, band=?, services=?, result=?
@@ -123,8 +130,15 @@ def list_scans():
     return [dict(r) for r in rows]
 
 
-@app.get("/api/scans/{sid}")
-def get_scan(sid: str):
+def _lang(lang: str | None) -> str:
+    if lang is None or lang == "":
+        return DEFAULT_LANG
+    if lang not in LANGS:
+        raise HTTPException(400, f"lang må være en av {', '.join(LANGS)}")
+    return lang
+
+
+def _load(sid: str) -> dict:
     with db() as c:
         r = c.execute("SELECT * FROM scans WHERE id=?", (sid,)).fetchone()
     if not r:
@@ -132,6 +146,33 @@ def get_scan(sid: str):
     d = dict(r)
     d["request"] = json.loads(d["request"] or "{}")
     d["result"] = json.loads(d["result"]) if d["result"] else None
+    return d
+
+
+def _localize(d: dict, lang: str) -> dict:
+    """Regner analysen på nytt fra rådata når ønsket språk avviker fra det som er lagret."""
+    res = d.get("result")
+    if not res or (res.get("analysis") or {}).get("lang", "nb") == lang:
+        return d
+    raw = copy.deepcopy({k: v for k, v in res.items() if k != "analysis"})
+    try:
+        day = date.fromisoformat((d.get("finished") or d.get("created") or "")[:10])
+    except ValueError:
+        day = None
+    d["result"] = {**raw, "analysis": scoring.analyze(raw, day, lang)}
+    return d
+
+
+def _done(sid: str, lang: str) -> dict:
+    d = _localize(_load(sid), lang)
+    if d["status"] != "done" or not d["result"]:
+        raise HTTPException(409, "Skanningen er ikke ferdig")
+    return d
+
+
+@app.get("/api/scans/{sid}")
+def get_scan(sid: str, lang: str | None = None):
+    d = _localize(_load(sid), _lang(lang))
     with _lock:
         d["progress"] = dict(_live.get(sid, {}))
     return d
@@ -145,47 +186,60 @@ def delete_scan(sid: str):
 
 
 @app.get("/api/scans/{sid}/export.json")
-def export_json(sid: str):
-    d = get_scan(sid)
+def export_json(sid: str, lang: str | None = None):
+    d = get_scan(sid, lang)
     return JSONResponse(d, headers={"Content-Disposition": f'attachment; filename="pqsjekk-{sid}.json"'})
 
 
+CSV_HEADER = {
+    "nb": ["id", "host", "ip", "port", "kanal", "tilstand", "nøkkelutveksling", "tls1.3", "leverandør",
+           "sertifikatnøkkel", "utløper"],
+    "en": ["id", "host", "ip", "port", "channel", "state", "key_exchange", "tls1.3", "vendor",
+           "certificate_key", "expires"],
+}
+
+
 @app.get("/api/scans/{sid}/services.csv")
-def export_csv(sid: str):
-    d = get_scan(sid)
-    rows = ["id;host;ip;port;kanal;tilstand;nøkkelutveksling;tls1.3;leverandør;sertifikatnøkkel;utløper"]
+def export_csv(sid: str, lang: str | None = None):
+    lg = _lang(lang)
+    d = _localize(_load(sid), lg)
+    rows = []
     for s in (d["result"] or {}).get("services", []):
         leaf = (s.get("chain") or [{}])[0]
-        rows.append(";".join(str(x) for x in [
-            s["id"], s["host"], s["ip"], s["port"], s["channel"], s.get("kex_state"), s.get("kex_group") or "",
-            s.get("versions", {}).get("TLS 1.3", ""), s.get("vendor_detected") or "",
-            leaf.get("key", {}).get("label", ""), leaf.get("not_after", "")[:10]]))
-    return PlainTextResponse("﻿" + "\n".join(rows), media_type="text/csv",
-                             headers={"Content-Disposition": f'attachment; filename="pqsjekk-{sid}.csv"'})
+        rows.append([s["id"], s["host"], s["ip"], s["port"], s["channel"], s.get("kex_state"),
+                     s.get("kex_group") or "", s.get("versions", {}).get("TLS 1.3", ""),
+                     s.get("vendor_detected") or "", leaf.get("key", {}).get("label", ""),
+                     (leaf.get("not_after") or "")[:10]])
+    return Response(itsm.write_csv(CSV_HEADER[lg], rows, delimiter=";"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="pqsjekk-{sid}.csv"'})
+
+
+@app.get("/api/itsm")
+def itsm_systems():
+    return {"default": DEFAULT_ITSM, "systems": itsm.systems()}
+
+
+@app.get("/api/scans/{sid}/ticket")
+def export_ticket(sid: str, system: str | None = None, lang: str | None = None, format: str = "text"):
+    """Sak for valgt ITSM-system: hovedsak + deloppgave per funn, som tekst eller CSV for import."""
+    system = (system or DEFAULT_ITSM).lower()
+    if system not in itsm.SYSTEMS:
+        raise HTTPException(400, "Ukjent system. Se /api/itsm for gyldige verdier.")
+    if format not in ("text", "csv"):
+        raise HTTPException(400, "format må være text eller csv")
+    lg = _lang(lang)
+    d = _done(sid, lg)
+    a = d["result"]["analysis"]
+    if format == "csv":
+        return Response(itsm.ticket_csv(d, a, system, lg), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="pqsjekk-{sid}-{system}.csv"'})
+    return PlainTextResponse(itsm.ticket_text(d, a, system, lg))
 
 
 @app.get("/api/scans/{sid}/footprints.txt")
-def export_footprints(sid: str):
-    """Sakstekst for Footprints: hovedsak + deloppgaver per funn."""
-    d = get_scan(sid)
-    a = d["result"]["analysis"]
-    svc = {s["id"]: f'{s["host"]}:{s["port"]}' for s in d["result"]["services"]}
-    lines = [f"TITTEL: PQC-beredskap – {d['name']} – score {a['score']}/100 ({a['band']['label']})", "",
-             f"Skannet: {d['created'][:16].replace('T', ' ')} UTC – {len(svc)} tjenester", "",
-             "Score per dimensjon:"]
-    lines += [f"  - {x['label']}: {x['score']} ({x['band']['label']}, vekt {x['weight']} %)" for x in a["dimensions"]]
-    lines += ["", "DELOPPGAVER:"]
-    for f in a["findings"]:
-        if f["kind"] == "good":
-            continue
-        tg = ", ".join(svc.get(t, t) for t in f["targets"][:15])
-        lines += [f"[{f['id']}] {f['title']}  (frist: {f['bucket']} dager)",
-                  f"    Berørt: {tg}" + (" …" if len(f["targets"]) > 15 else ""),
-                  f"    Tiltak: {f['fix']}"]
-        if f.get("cisco"):
-            lines += ["    Cisco-eksempel:"] + [f"      {l}" for l in f["cisco"].splitlines()]
-        lines.append("")
-    return PlainTextResponse("\n".join(lines))
+def export_footprints(sid: str, lang: str | None = None):
+    """Bakoverkompatibelt alias for /ticket?system=footprints."""
+    return export_ticket(sid, "footprints", lang, "text")
 
 
 @app.get("/api/config")
@@ -193,7 +247,9 @@ def config():
     pol = engine.policy()
     return {"allow": pol["allow"], "allow_domains": pol["allow_domains"], "mode": pol["mode"],
             "auth": bool(USER), "max_hosts": engine.MAX_HOSTS,
-            "profiles": {k: sorted(v) for k, v in engine.PROFILES.items()}}
+            "profiles": {k: sorted(v) for k, v in engine.PROFILES.items()},
+            "default_profiles": list(engine.DEFAULT_PROFILES), "langs": list(LANGS),
+            "default_lang": DEFAULT_LANG, "itsm": itsm.systems(), "default_itsm": DEFAULT_ITSM}
 
 
 @app.get("/healthz")

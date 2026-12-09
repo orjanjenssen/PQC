@@ -83,11 +83,28 @@ Ett mål per linje: `example.com`, `10.20.30.0/27`, `sw-core01`, `host:22`,
 `https://portal.intern:8443`, `ssh://host:2222`, `ike://vpn-hub:500`.
 Domener med «Oppdag underdomener og MX» slås opp mot ordliste + MX via intern DNS.
 
-Eksport: CSV, JSON, utskrift/PDF og **Kopier som Footprints-sak** (hovedsak +
-deloppgave per funn med frist og Cisco-eksempel).
+Eksport: CSV, JSON, utskrift/PDF og **sak til valgt ITSM-system** (hovedsak + deloppgave per funn
+med prioritet, frist og konfigurasjonseksempler), enten som tekst til utklippstavlen eller CSV for masseimport.
 
-API: `/api/docs` (OpenAPI). `POST /api/scans`, `GET /api/scans/{id}`,
-`/api/scans/{id}/services.csv`, `/footprints.txt`, `/export.json`.
+**Innstillinger** (lenke øverst til høyre, lagres i nettleseren): språk (norsk/engelsk), saksystem og
+standard skanneprofiler. Serverens standard settes med `DEFAULT_LANG` og `DEFAULT_ITSM` i `.env`.
+
+| Saksystem (`system=`) | Tekstformat | CSV-import |
+|---|---|---|
+| `generic`, `footprints`, `topdesk`, `ivanti`, `freshservice`, `zendesk`, `otrs` | Ren tekst | Generisk (ref/parent/title/description/priority …) |
+| `markdown`, `azure_devops`, `github`, `gitlab` | Markdown | Generisk |
+| `jira` | Jira-wikimarkup | `Issue Id`/`Parent Id`, `Issue Type` Task/Sub-task, Priority Highest–Low |
+| `servicenow` | Ren tekst | `short_description`, `description`, `impact`/`urgency` 1–3, `parent` |
+| `bmc_helix` (Helix ITSM / Remedy) | Ren tekst | `Summary`, `Notes`, Impact «1-Extensive/Widespread»…, Urgency «1-Critical»… |
+
+Prioritet: aktuell sårbarhet (høy) = 1, øvrige sårbarheter og høy overgangsrisiko = 2, annen
+overgangsrisiko = 3, info = 4. Feltene kobles i importveiviseren til systemet; verktøyet lagrer ingen
+legitimasjon og snakker ikke med ITSM-API-er. CSV-celler som starter med `= + - @` prefikses med `'`
+(vern mot formel-injeksjon fra bannere/DNS-navn).
+
+API: `/api/docs` (OpenAPI). `POST /api/scans`, `GET /api/scans/{id}?lang=nb|en`,
+`/api/scans/{id}/services.csv?lang=`, `/api/scans/{id}/ticket?system=…&format=text|csv&lang=…`,
+`/api/itsm`, `/export.json`. `/footprints.txt` er beholdt som alias for `ticket?system=footprints`.
 
 ### Tester
 
@@ -108,7 +125,7 @@ svarte en TLS-inspiserende proxy, ikke målet.
 | Dimensjon | Vekt |
 |---|---|
 | Dagens kryptohygiene | 21 % |
-| Høst nå, dekrypter senere (vektet: VPN > SSH > admin/LDAPS > e-post > web) | 40 % |
+| Høst nå, dekrypter senere (vektet: VPN > database > SSH/fjerntilgang > admin/katalog/IoT > VoIP/e-post > fil > DNS/web) | 40 % |
 | Tillitsankre (PKI) | 13 % |
 | Kryptosmidighet | 13 % |
 | Leverandør og tredjepart | 13 % |

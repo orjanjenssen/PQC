@@ -12,13 +12,16 @@
 <header class="topbar">
   <a class="brand" href="/" data-link><span class="logo">PQ</span> PQ-sjekk <span class="beta">ON-PREM</span></a>
   <nav>
-    <a href="/" data-link>Ny skann</a>
-    <a href="/#historikk" data-link data-hash="historikk">Historikk</a>
-    <a href="/#faq" data-link data-hash="faq">FAQ</a>
+    <a href="/" data-link data-i18n="nav.new">Ny skann</a>
+    <a href="/#historikk" data-link data-hash="historikk" data-i18n="nav.history">Historikk</a>
+    <a href="/#faq" data-link data-hash="faq" data-i18n="nav.faq">FAQ</a>
+    <a href="#" id="nav-settings" data-i18n="nav.settings">Innstillinger</a>
   </nav>
 </header>
 <main id="app"></main>
-<footer class="foot">PQ-sjekk · kjører kun i eget nett · ingen data forlater serveren</footer>
+<footer class="foot" data-i18n="foot">PQ-sjekk · selvhostet · ingen data forlater serveren</footer>
+<dialog id="settings" class="settings"></dialog>
+<script src="/static/i18n.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
