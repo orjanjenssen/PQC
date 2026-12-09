@@ -114,7 +114,11 @@ svarte en TLS-inspiserende proxy, ikke målet.
 
 ### Sikkerhet
 
-- `SCAN_ALLOW` begrenser hvilke IP-er som kan skannes (standard: RFC 1918 + loopback).
+- **Skannepolicy** (`.env`):
+  - `SCAN_ALLOW`: nett som alltid kan skannes (standard RFC 1918).
+  - `SCAN_ALLOW_DOMAINS`: offentlige domener (med underdomener) som kan skannes, f.eks. egne nettsider.
+  - `SCAN_MODE=private` (standard) eller `public`. Offentlig modus tillater alle offentlige adresser og krever innlogging.
+  - Loopback, link-local og sky-metadata (169.254.169.254), CGNAT, multicast og private nett avvises alltid hvis de ikke står i `SCAN_ALLOW`. Navn løses én gang, og probene går mot IP-en (vern mot DNS-rebinding).
 - Basic auth via `PQ_USER`/`PQ_PASS`; CSP og nosniff-headere; containeren kjører som ikke-root.
 - Ingen innlogging, ingen exploits. IKEv2-proben etterlater en halvåpen SA som responderen rydder bort.
 

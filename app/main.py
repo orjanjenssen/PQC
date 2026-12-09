@@ -104,6 +104,8 @@ def _worker(sid: str, req: ScanRequest):
 
 @app.post("/api/scans")
 def create_scan(req: ScanRequest):
+    if engine.scan_mode() == "public" and not (USER and PASS):
+        raise HTTPException(403, "SCAN_MODE=public krever innlogging (sett PQ_USER og PQ_PASS)")
     sid = uuid.uuid4().hex[:12]
     name = req.name.strip() or req.targets.strip().split()[0][:60]
     with db() as c:
@@ -188,7 +190,9 @@ def export_footprints(sid: str):
 
 @app.get("/api/config")
 def config():
-    return {"allow": [str(n) for n in engine.allowlist()], "max_hosts": engine.MAX_HOSTS,
+    pol = engine.policy()
+    return {"allow": pol["allow"], "allow_domains": pol["allow_domains"], "mode": pol["mode"],
+            "auth": bool(USER), "max_hosts": engine.MAX_HOSTS,
             "profiles": {k: sorted(v) for k, v in engine.PROFILES.items()}}
 
 

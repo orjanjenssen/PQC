@@ -89,5 +89,6 @@ Oppdatering: `cd /opt/pqc && sudo git pull --ff-only && sudo docker compose up -
 
 ## Ikke gjør
 - Ikke commit `.env`.
-- Ikke sett `SCAN_ALLOW=0.0.0.0/0` i produksjon.
+- Ikke sett `SCAN_ALLOW=0.0.0.0/0` i produksjon (det åpner også interne nett og metadata-adresser). Bruk `SCAN_MODE=public` eller `SCAN_ALLOW_DOMAINS` for offentlige mål.
+- Ikke svekk `engine.check_target()` (SSRF-vern) eller kravet om innlogging i offentlig modus.
 - Ikke legg inn eksterne CDN-er eller inline-script (bryter CSP og on-prem-kravet).

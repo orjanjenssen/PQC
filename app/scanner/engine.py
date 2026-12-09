@@ -39,7 +39,51 @@ def allowlist():
     return [ipaddress.ip_network(x.strip(), strict=False) for x in raw.split(",") if x.strip()]
 
 
+def allow_domains() -> list[str]:
+    raw = os.environ.get("SCAN_ALLOW_DOMAINS", "")
+    return [d.strip().lower().strip(".") for d in raw.split(",") if d.strip()]
+
+
+def scan_mode() -> str:
+    """private (standard): bare SCAN_ALLOW/SCAN_ALLOW_DOMAINS. public: alle offentlige (globale) IP-er."""
+    m = os.environ.get("SCAN_MODE", "private").strip().lower()
+    return m if m in ("private", "public") else "private"
+
+
+def policy() -> dict:
+    return {"mode": scan_mode(), "allow": [str(n) for n in allowlist()], "allow_domains": allow_domains()}
+
+
+def _in_domains(name: str | None, domains) -> bool:
+    n = (name or "").lower().rstrip(".")
+    return bool(n) and any(n == d or n.endswith("." + d) for d in domains)
+
+
+def check_target(name: str | None, ip: str, nets=None, domains=None, mode=None) -> tuple[bool, str]:
+    """Avgjør om ip (løst fra name) kan skannes. Returnerer (ok, grunn).
+
+    1. Eksplisitt i SCAN_ALLOW: alltid tillatt (også loopback/privat).
+    2. Ellers må adressen være global (offentlig). Loopback, link-local/metadata (169.254.0.0/16,
+       fe80::/10), privat, CGNAT (100.64.0.0/10), multicast og reserverte nett avvises alltid.
+    3. Global adresse tillates hvis SCAN_MODE=public, eller hvis navnet ligger under SCAN_ALLOW_DOMAINS.
+    """
+    nets = allowlist() if nets is None else nets
+    domains = allow_domains() if domains is None else domains
+    mode = mode or scan_mode()
+    a = ipaddress.ip_address(ip.split("%")[0])
+    if any(a in n for n in nets if n.version == a.version):
+        return True, "SCAN_ALLOW"
+    if not a.is_global or a.is_multicast:
+        return False, "utenfor SCAN_ALLOW (ikke-offentlig adresse)"
+    if mode == "public":
+        return True, "SCAN_MODE=public"
+    if _in_domains(name, domains):
+        return True, "SCAN_ALLOW_DOMAINS"
+    return False, "utenfor SCAN_ALLOW"
+
+
 def allowed(ip: str, nets) -> bool:
+    """Bakoverkompatibel: bare CIDR-allowlisten."""
     a = ipaddress.ip_address(ip)
     return any(a in n for n in nets if n.version == a.version)
 
@@ -117,11 +161,17 @@ def build_targets(text: str, profiles: list[str], extra_ports: str, discover: bo
             for ip in ips[:2]:
                 hosts.append((name, ip, explicit or ports, None, bool(explicit)))
 
-    # allowlist + dedup
+    # allowlist/policy + dedup. Navn er allerede løst til IP; probene bruker IP-en,
+    # så en DNS-endring mellom sjekk og probe (rebinding) gir ikke tilgang til andre adresser.
+    domains, mode = allow_domains(), scan_mode()
     seen, final = set(), []
     for name, ip, pm, role, expl in hosts:
-        if not allowed(ip, nets):
-            skipped.append(f"{name} ({ip}): utenfor SCAN_ALLOW")
+        try:
+            ok, why = check_target(name, ip, nets, domains, mode)
+        except ValueError:
+            ok, why = False, "ugyldig adresse"
+        if not ok:
+            skipped.append(f"{name} ({ip}): {why}")
             continue
         if (name, ip) in seen:
             continue

@@ -129,7 +129,10 @@ async function renderHome() {
 
   $$("#profiles .chip, .adv .chip").forEach(c => c.addEventListener("change", () => c.classList.toggle("on", $("input", c).checked)));
   $("#f").addEventListener("submit", startScan);
-  api("/api/config").then(c => { $("#cfg").textContent = `Tillatte nett (SCAN_ALLOW): ${c.allow.join(", ")} · maks ${c.max_hosts} verter per skann`; }).catch(() => { });
+  api("/api/config").then(c => {
+    const mode = c.mode === "public" ? "Offentlig modus: alle offentlige adresser + " : "Privat modus: ";
+    $("#cfg").textContent = `${mode}SCAN_ALLOW ${c.allow.join(", ")}${c.allow_domains?.length ? ` · domener ${c.allow_domains.join(", ")}` : ""} · maks ${c.max_hosts} verter per skann`;
+  }).catch(() => { });
   loadHistory();
 }
 
