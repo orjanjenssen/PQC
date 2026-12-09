@@ -15,7 +15,7 @@ tiltaksplan for 30/90/365 dager. Kjører kun internt; ingen data forlater server
 | Web / admin / LDAPS / IMAPS (TLS) | Egenbygd ClientHello med X25519MLKEM768-key_share + versjonsprober SSLv3–TLS 1.3 + sertifikatkjede | Serveren velger `X25519MLKEM768`, `SecP256r1MLKEM768` eller `SecP384r1MLKEM1024` |
 | STARTTLS: SMTP 25/587, IMAP 143, POP3 110, FTP 21, LDAP 389, XMPP 5222, PostgreSQL 5432, MySQL 3306, RDP 3389 | Protokollens egen oppgradering til TLS, deretter samme TLS-prober | Samme |
 | IoT/OT, VoIP, administrasjon, databaser (TLS-porter) | Profiler: `iot` (MQTTS 8883, AMQPS 5671, OPC UA 4843 …), `voip` (SIP-TLS 5061), `mgmt` (NETCONF 830, Kubernetes 6443, gNMI 9339 …), `db`, `ldap`, `remote`, `file`, `dns` (DoT 853) | Samme |
-| SSH | Leser serverens KEXINIT + vertsnøkler (paramiko, ingen innlogging) | `mlkem768x25519-sha256`, `mlkem768nistp256`, `mlkem1024nistp384`, `sntrup761x25519` |
+| SSH | Leser serverens KEXINIT + vertsnøkler (paramiko, ingen innlogging) | `mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384` (CNSA 2.0-nivå), `sntrup761x25519-sha512` |
 | IKEv2 UDP/500 | IKE_SA_INIT med ADDKE1 = ML-KEM-768/1024 (RFC 9370) + klassisk fallback; COOKIE og INVALID_KE håndteres; egen probe for utdaterte DH-grupper 1/2/5 og RFC 5114-gruppene 22/23/24 (NSA PP-26-4956) | Responderen velger forslaget med ML-KEM |
 | DNS | DNSSEC-algoritmer, DKIM-nøkkelstørrelse (vanlige selektorer) | – |
 

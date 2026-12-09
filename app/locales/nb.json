@@ -181,8 +181,8 @@
     "skipped": "Hoppet over",
     "method": "Metode",
     "m.tls": "<b>TLS:</b> egenbygd ClientHello som tilbyr X25519MLKEM768, SecP384r1MLKEM1024, SecP256r1MLKEM768, ML-KEM og klassiske grupper, med gyldig ML-KEM-768-nøkkel i key_share. Gruppen i ServerHello/HelloRetryRequest avgjør. Separate prober for SSLv3 til TLS 1.3. Sertifikatkjeden hentes med et vanlig håndtrykk. STARTTLS brukes for SMTP, IMAP, POP3, FTP, LDAP, XMPP, PostgreSQL, MySQL og RDP.",
-    "m.ssh": "<b>SSH:</b> serverens KEXINIT leses ukryptert etter banner. Vertsnøkler hentes ved å fullføre nøkkelutvekslingen – uten innlogging.",
-    "m.ike": "<b>IKEv2:</b> IKE_SA_INIT med forslag som inneholder ADDKE1 = ML-KEM-768/1024 (RFC 9370, draft-ietf-ipsecme-ikev2-mlkem) og klassisk fallback. COOKIE og INVALID_KE_PAYLOAD håndteres. En egen probe sjekker om DH-gruppe 1/2/5 godtas.",
+    "m.ssh": "<b>SSH:</b> serverens KEXINIT leses ukryptert etter banner. Hybrid: mlkem768x25519-sha256, mlkem768nistp256-sha256, mlkem1024nistp384-sha384 (CNSA 2.0-nivå) og sntrup761x25519-sha512. Vertsnøkler hentes ved å fullføre nøkkelutvekslingen – uten innlogging.",
+    "m.ike": "<b>IKEv2:</b> IKE_SA_INIT med forslag som inneholder ADDKE1 = ML-KEM-768/1024 (RFC 9370, draft-ietf-ipsecme-ikev2-mlkem) og klassisk fallback. COOKIE og INVALID_KE_PAYLOAD håndteres. En egen probe sjekker om utdaterte DH-grupper (1/2/5 og RFC 5114-gruppene 22/23/24) godtas.",
     "m.score": "<b>Score:</b> 0–100 der 100 er høyest risiko. Vekter: hygiene 21 %, høst-nå-dekrypter-senere 40 % (vektet etter kanalverdi: VPN > database > SSH/fjerntilgang > admin/katalog/IoT > e-post > web), PKI 13 %, smidighet 13 %, leverandør 13 %.",
     "d.hybrid": "Hybrid-probe",
     "d.group": "gruppe",
@@ -414,7 +414,7 @@
     "no_hybrid_high": {
       "title": "Høyverdikanaler uten hybrid PQ-nøkkelutveksling",
       "detail": "VPN, SSH, e-post, katalog, databaser, IoT og administrasjonsgrensesnitt bruker bare klassisk nøkkelutveksling og er utsatt for «høst nå, dekrypter senere».",
-      "fix": "Oppgrader til versjoner med ML-KEM: IKEv2 med RFC 9370 (f.eks. IOS XE 26.1+, strongSwan 6+), OpenSSH 9.9+/10 og OpenSSL 3.5+. Bruk RFC 8784 PPK på site-to-site-VPN i mellomtiden."
+      "fix": "Oppgrader til versjoner med ML-KEM: IKEv2 med RFC 9370 (f.eks. IOS XE 26.1+, strongSwan 6+), SSH med mlkem768x25519-sha256 / mlkem768nistp256-sha256 (OpenSSH 9.9+/10, Cisco IOS XE på plattformer med PQC) og OpenSSL 3.5+. Behold en klassisk algoritme sist i lista til alle klienter støtter PQC – ellers feiler tilkoblingen. Bruk RFC 8784 PPK på site-to-site-VPN i mellomtiden."
     },
     "no_hybrid_web": {
       "title": "Webtjenester uten X25519MLKEM768",

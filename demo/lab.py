@@ -300,7 +300,8 @@ def start():
                                    (ike.ADDKE1, 36)], 20, notifies=(ike.N_FRAG_SUPPORTED, ike.N_INTERMEDIATE))
     serve(H["vpn-hub01"], 443, tls(ctx_hybrid(fqdn("vpn-hub01")), "Cisco"))
     serve(H["vpn-hub01"], 22, ssh_kexinit(b"SSH-2.0-Cisco-1.25\r\n",
-                                          ["mlkem768x25519-sha256", "curve25519-sha256", "ecdh-sha2-nistp256"]))
+                                          ["mlkem768nistp256-sha256", "mlkem768x25519-sha256", "ecdh-sha2-nistp384",
+                                           "ecdh-sha2-nistp256"]))  # som Ciscos eksempel: hybrid først, klassisk reserve
     # Avdelingsruter: klassisk IKEv2, godtar også RFC 5114-gruppe 24 (#5); SSH med SHA-1 og CBC
     ike_responder(H["rtr-branch02"], [(ike.ENCR, ike.ENCR_AES_CBC, 256), (ike.PRF, ike.PRF_SHA256),
                                       (ike.INTEG, ike.INTEG_SHA256_128), (ike.DH, 14)], 14,

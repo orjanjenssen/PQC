@@ -11,6 +11,9 @@ NGINX_GROUPS = "ssl_ecdh_curve X25519MLKEM768:X25519:secp384r1;   # OpenSSL 3.5+
 APACHE_GROUPS = "SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:secp384r1   # OpenSSL 3.5+"
 
 # nøkkel: (type, alvorlighet, plan-bøtte i dager, [(plattform, eksempel)])
+# Cisco: «Post Quantum Cryptography for SSHv2 sessions» (ip ssh server algorithm kex …)
+CISCO_SSH_PQC = ('Cisco IOS XE (SSH, PQC-plattform)', '! Hybrid først, klassisk sist som reserve for klienter uten PQC\nip ssh server algorithm kex mlkem768x25519-sha256 mlkem768nistp256-sha256 ecdh-sha2-nistp384 ecdh-sha2-nistp256\n! CNSA 2.0-nivå: mlkem1024nistp384-sha384\n! Ikke støttet i FIPS-modus. Ikke-støttet plattform gir %SSH-3-KEX_PQC_NOT_SUPP\n! Verifiser: show ip ssh  (se «KEX algorithms»)')
+
 META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
     "sslv3": ("vuln", "high", 30, [
         ("nginx", "ssl_protocols TLSv1.2 TLSv1.3;"),
@@ -48,6 +51,7 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
     ]),
     "ssh_weak_kex": ("vuln", "medium", 30, [
         ("Cisco IOS XE", "ip ssh server algorithm kex ecdh-sha2-nistp384 ecdh-sha2-nistp256 diffie-hellman-group16-sha512"),
+        CISCO_SSH_PQC,
         ("Junos", "set system services ssh key-exchange ecdh-sha2-nistp384"),
         ("OpenSSH (sshd_config)", "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256,ecdh-sha2-nistp384"),
     ]),
@@ -81,6 +85,7 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
         ("Cisco IOS XE 26.1+", "crypto ikev2 fragmentation mtu 1400\ncrypto ikev2 proposal PQ-PROP\n encryption aes-gcm-256\n prf sha384\n group 20\n pqc mlkem768 optional"),
         ("Cisco IOS XE (RFC 8784 PPK)", "crypto ikev2 keyring KR\n peer PEER\n  ppk manual id <id> key <key>"),
         ("strongSwan 6+ (swanctl.conf)", "proposals = aes256gcm16-prfsha384-ecp384-ke1_mlkem768"),
+        CISCO_SSH_PQC,
         ("OpenSSH 9.9+ (sshd_config)", "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256"),
         ("nginx + OpenSSL 3.5", NGINX_GROUPS),
     ]),
