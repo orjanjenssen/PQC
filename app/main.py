@@ -10,6 +10,7 @@ import sqlite3
 import threading
 import time
 import uuid
+from typing import Literal, Optional
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import i18n, itsm
+from . import i18n, itsm, register
 from .scanner import engine, scoring
 
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
@@ -50,6 +51,13 @@ with db() as c:
         id TEXT PRIMARY KEY, created TEXT, finished TEXT, status TEXT, name TEXT,
         request TEXT, score INTEGER, band TEXT, services INTEGER, result TEXT, error TEXT)""")
     c.execute("UPDATE scans SET status='failed', error='avbrutt ved omstart' WHERE status IN ('queued','running')")
+    # Systemregister (issue #9/#10): manuelle felter per vert og per tjeneste, uavhengig av skanningene
+    c.execute("""CREATE TABLE IF NOT EXISTS assets (
+        host TEXT PRIMARY KEY, product TEXT, owner TEXT, criticality TEXT, long_term INTEGER,
+        internet INTEGER, notes TEXT, updated TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS mitigations (
+        svc TEXT PRIMARY KEY, reason TEXT, path TEXT, measures TEXT, measures_note TEXT, milestone TEXT,
+        updated TEXT)""")
 
 
 @app.middleware("http")
@@ -77,6 +85,7 @@ class ScanRequest(BaseModel):
     profiles: list[str] = ["web", "ssh", "vpn", "mail"]
     extra_ports: str = ""
     discover: bool = True
+    enum_groups: Literal["auto", "on", "off"] = "auto"  # TLS-gruppekartlegging (issue #8)
 
 
 def _worker(sid: str, req: ScanRequest):
@@ -91,7 +100,8 @@ def _worker(sid: str, req: ScanRequest):
         with db() as c:
             c.execute("UPDATE scans SET status='running' WHERE id=?", (sid,))
         try:
-            raw = engine.run_scan(req.targets, req.profiles, req.extra_ports, req.discover, progress)
+            raw = engine.run_scan(req.targets, req.profiles, req.extra_ports, req.discover, progress,
+                                  req.enum_groups)
             analysis = scoring.analyze(raw, date.today(), DEFAULT_LANG)
             result = {**raw, "analysis": analysis}
             with db() as c:
@@ -162,8 +172,23 @@ def _localize(d: dict, lang: str) -> dict:
     return d
 
 
+def _registry() -> tuple[dict, dict]:
+    with db() as c:
+        assets = {r["host"]: {**dict(r), "internet": None if r["internet"] is None else bool(r["internet"])}
+                  for r in c.execute("SELECT * FROM assets")}
+        mits = {r["svc"]: {**dict(r), "measures": json.loads(r["measures"] or "[]")}
+                for r in c.execute("SELECT * FROM mitigations")}
+    return assets, mits
+
+
+def _enrich(d: dict, lang: str) -> dict:
+    if d.get("result") and d["result"].get("analysis"):
+        register.enrich(d["result"], *_registry(), lang)
+    return d
+
+
 def _done(sid: str, lang: str) -> dict:
-    d = _localize(_load(sid), lang)
+    d = _enrich(_localize(_load(sid), lang), lang)
     if d["status"] != "done" or not d["result"]:
         raise HTTPException(409, "Skanningen er ikke ferdig")
     return d
@@ -171,7 +196,8 @@ def _done(sid: str, lang: str) -> dict:
 
 @app.get("/api/scans/{sid}")
 def get_scan(sid: str, lang: str | None = None):
-    d = _localize(_load(sid), _lang(lang))
+    lg = _lang(lang)
+    d = _enrich(_localize(_load(sid), lg), lg)
     with _lock:
         d["progress"] = dict(_live.get(sid, {}))
     return d
@@ -192,6 +218,12 @@ def export_json(sid: str, lang: str | None = None):
 
 
 
+def _cnsa_cell(c: dict | None) -> str:
+    if not c:
+        return ""
+    return ("2.0" if c["2.0"] else "1.0" if c["1.0"] else "–") + ("" if c["complete"] else "*")
+
+
 @app.get("/api/scans/{sid}/services.csv")
 def export_csv(sid: str, lang: str | None = None):
     lg = _lang(lang)
@@ -202,9 +234,103 @@ def export_csv(sid: str, lang: str | None = None):
         rows.append([s["id"], s["host"], s["ip"], s["port"], s["channel"], s.get("kex_state"),
                      s.get("kex_group") or "", s.get("versions", {}).get("TLS 1.3", ""),
                      s.get("vendor_detected") or "", leaf.get("key", {}).get("label", ""),
-                     (leaf.get("not_after") or "")[:10]])
+                     (leaf.get("not_after") or "")[:10], _cnsa_cell(s.get("cnsa"))])
     return Response(itsm.write_csv(i18n.section(lg, "csv")["services"], rows, delimiter=";"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="pqsjekk-{sid}.csv"'})
+
+
+# ------------------------------------------------------------ systemregister (#9, #10)
+class AssetIn(BaseModel):
+    product: str = Field("", max_length=200)
+    owner: str = Field("", max_length=200)
+    criticality: Literal["", "low", "medium", "high", "critical"] = ""
+    long_term: bool = False
+    internet: Optional[bool] = None  # None = automatisk (offentlig IP)
+    notes: str = Field("", max_length=1000)
+
+
+class MitigationIn(BaseModel):
+    reason: str = Field(..., min_length=1, max_length=1000)
+    path: Literal["poam", "replace", "isolate", "accept"] = "poam"
+    measures: list[Literal["segment", "restrict_path", "pq_tunnel", "short_rekey", "disable_service", "monitor"]] = \
+        Field(default_factory=list, max_length=10)
+    measures_note: str = Field("", max_length=1000)
+    milestone: Optional[date] = None
+
+
+def _check_key(key: str, rx) -> str:
+    key = register.host_key(key) if rx is register.HOST_RE else key.strip().lower()
+    if not rx.match(key):
+        raise HTTPException(400, "ugyldig nøkkel")
+    return key
+
+
+@app.get("/api/register")
+def get_register():
+    assets, mits = _registry()
+    return {"assets": assets, "mitigations": mits}
+
+
+@app.put("/api/register/assets/{host}")
+def put_asset(host: str, a: AssetIn):
+    k = _check_key(host, register.HOST_RE)
+    with db() as c:
+        c.execute("REPLACE INTO assets (host, product, owner, criticality, long_term, internet, notes, updated) "
+                  "VALUES (?,?,?,?,?,?,?,?)",
+                  (k, a.product.strip(), a.owner.strip(), a.criticality, int(a.long_term),
+                   None if a.internet is None else int(a.internet), a.notes.strip(),
+                   datetime.now(timezone.utc).isoformat()))
+    return {"ok": True, "host": k}
+
+
+@app.delete("/api/register/assets/{host}")
+def delete_asset(host: str):
+    k = _check_key(host, register.HOST_RE)
+    with db() as c:
+        c.execute("DELETE FROM assets WHERE host=?", (k,))
+    return {"ok": True}
+
+
+@app.put("/api/register/mitigations/{svc:path}")
+def put_mitigation(svc: str, m: MitigationIn):
+    k = _check_key(svc, register.SVC_RE)
+    with db() as c:
+        c.execute("REPLACE INTO mitigations (svc, reason, path, measures, measures_note, milestone, updated) "
+                  "VALUES (?,?,?,?,?,?,?)",
+                  (k, m.reason.strip(), m.path, json.dumps(sorted(set(m.measures))), m.measures_note.strip(),
+                   m.milestone.isoformat() if m.milestone else None, datetime.now(timezone.utc).isoformat()))
+    return {"ok": True, "svc": k}
+
+
+@app.delete("/api/register/mitigations/{svc:path}")
+def delete_mitigation(svc: str):
+    k = _check_key(svc, register.SVC_RE)
+    with db() as c:
+        c.execute("DELETE FROM mitigations WHERE svc=?", (k,))
+    return {"ok": True}
+
+
+@app.get("/api/scans/{sid}/inventory.csv")
+def export_inventory(sid: str, lang: str | None = None):
+    lg = _lang(lang)
+    d = _done(sid, lg)
+    return Response(register.inventory_csv(d["result"], lg), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="pqsjekk-{sid}-inventar.csv"'})
+
+
+@app.get("/api/scans/{sid}/poam")
+def export_poam(sid: str, lang: str | None = None, format: str = "csv", system: str | None = None):
+    lg = _lang(lang)
+    d = _done(sid, lg)
+    if format == "csv":
+        return Response(register.poam_csv(d["result"], lg), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="pqsjekk-{sid}-poam.csv"'})
+    if format != "text":
+        raise HTTPException(400, "format må være csv eller text")
+    sys_id = (system or DEFAULT_ITSM).lower()
+    if sys_id not in itsm.SYSTEMS:
+        raise HTTPException(400, "ukjent system")
+    return PlainTextResponse(register.poam_text(d["result"], d["name"], sys_id, lg))
 
 
 @app.get("/api/itsm")
@@ -244,6 +370,7 @@ def config():
             "default_profiles": list(engine.DEFAULT_PROFILES), "langs": i18n.available(),
             "languages": [i18n.meta(c) for c in i18n.available()],
             "demo": os.environ.get("DEMO", "") == "1",
+            "enum_groups": engine.enum_mode_default(), "enum_max": engine.TLS_ENUM_MAX,
             "default_lang": DEFAULT_LANG, "itsm": itsm.systems(), "default_itsm": DEFAULT_ITSM}
 
 

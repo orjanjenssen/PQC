@@ -117,6 +117,8 @@ async function renderHome() {
       <div class="row"><label>${t("adv.ports")} <input class="inp" id="xp" placeholder="8080, 2222/ssh, 10443"></label>
         <label class="chip on"><input type="checkbox" id="disc" checked>${t("adv.discover")}</label>
         <label>${t("adv.name")} <input class="inp" id="nm" placeholder="${t("adv.optional")}"></label></div>
+      <div class="row"><label>${t("adv.enum")} <select class="inp" id="enum">${enumOptions()}</select></label>
+        <span class="hint" id="enumhint">${t("adv.enum.hint")}</span></div>
       <div class="hint" id="cfg"></div>
     </details>
     <p class="lead">${t("hero.lead")}</p>
@@ -139,6 +141,8 @@ async function renderHome() {
   $("#f").addEventListener("submit", startScan);
   if (CFG) {
     $("#profiles").innerHTML = profileChips(CFG.profiles);
+    $("#enum").innerHTML = enumOptions();
+    if (CFG.enum_groups === "off") { $("#enum").disabled = true; $("#enumhint").textContent = t("adv.enum.locked"); }
     const mode = CFG.mode === "public" ? t("cfg.public") : t("cfg.private");
     $("#cfg").textContent = `${mode}SCAN_ALLOW ${CFG.allow.join(", ")}${CFG.allow_domains?.length ? ` · ${t("cfg.domains")} ${CFG.allow_domains.join(", ")}` : ""} · ${t("cfg.max", { n: CFG.max_hosts })}`;
   }
@@ -193,7 +197,7 @@ async function startScan(e) {
   const targets = [$("#q").value, $("#ta").value].join("\n").trim();
   if (!targets) { $("#q").focus(); return; }
   const profiles = $$("#profiles input:checked").map(i => i.value);
-  const body = { targets, profiles, extra_ports: $("#xp").value, discover: $("#disc").checked, name: $("#nm").value };
+  const body = { targets, profiles, extra_ports: $("#xp").value, discover: $("#disc").checked, name: $("#nm").value, enum_groups: $("#enum").value };
   try {
     const r = await api("/api/scans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     go(`/scan/${r.id}`);
@@ -257,6 +261,7 @@ function renderReport(d) {
         <div class="kpi"><div class="v">${A.findings.filter(f => f.kind === "vuln").length}</div><div class="l">${t("kpi.vuln")}</div></div>
         <div class="kpi"><div class="v">${A.findings.filter(f => f.kind === "transition").length}</div><div class="l">${t("kpi.trans")}</div></div>
         <div class="kpi"><div class="v">${S.filter(s => s.vendor_detected).length}</div><div class="l">${t("kpi.vendor")}</div></div></div>
+      ${cnsaCard(A.cnsa)}
     </section>
 
     <section class="rs" id="s2"><h2><small>02</small>${sections[1]}</h2>
@@ -275,13 +280,14 @@ function renderReport(d) {
         <div style="overflow-x:auto"><table class="svc" id="tbl"></table></div></div>
     </section>
 
-    <section class="rs" id="s4"><h2><small>04</small>${sections[3]}</h2>${inventoryHtml(A.inventory)}</section>
+    <section class="rs" id="s4"><h2><small>04</small>${sections[3]}</h2>${registerHtml(A.register, sid)}${inventoryHtml(A.inventory)}</section>
 
     <section class="rs" id="s5"><h2><small>05</small>${sections[4]}</h2><div class="grid6" style="grid-template-columns:repeat(2,1fr)">${qcards(A)}</div></section>
 
     <section class="rs" id="s6"><h2><small>06</small>${sections[5]}</h2>
       <div class="plan">${A.plan.map(p => `<div class="card col"><h3><span>${t("days", { n: p.days })}</span><span class="hint">${new Date(p.due).toLocaleDateString(LOCALE())}</span></h3>
-        <ul style="padding-left:16px;margin:0">${p.items.map(i => `<li><b>${esc(i.id)}</b>${esc(i.title)}</li>`).join("")}${p.baseline.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
+        <ul style="padding-left:16px;margin:0">${p.items.map(i => `<li><b>${esc(i.id)}</b>${esc(i.title)}${i.flagged ? ` <span class="tag err">${t(i.flagged === 1 ? "plan.flagged1" : "plan.flagged", { n: i.flagged })}</span>` : ""}${i.deferred ? ` <span class="tag">${t("plan.deferred", { n: i.deferred })}</span>` : ""}</li>`).join("")}${p.baseline.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>
+      ${poamHtml(A.register, sid)}
       <div class="card" style="margin-top:14px"><h3>${t("deadlines")}</h3><div class="timeline">${A.deadlines.map(x => `<div class="t"><b>${esc(x.when)}</b>${esc(x.who)}<br><span class="hint">${esc(x.what)}</span></div>`).join("")}</div></div>
     </section>
 
@@ -295,8 +301,8 @@ function renderReport(d) {
 
   // tabell
   let filter = "alle", sortKey = "id", sortDir = 1;
-  const cols = [["id", "id"], ["host", "host"], ["port", "port"], ["channel", "channel"], ["kex_state", "state"], ["kex_group", "kex"], ["tls", "tls"], ["key", "key"], ["vendor_detected", "vendor"]].map(([k, l]) => [k, t("col." + l)]);
-  const val = (s, k) => k === "tls" ? tlsSummary(s) : k === "key" ? keySummary(s) : s[k] ?? "";
+  const cols = [["id", "id"], ["host", "host"], ["port", "port"], ["channel", "channel"], ["kex_state", "state"], ["kex_group", "kex"], ["tls", "tls"], ["key", "key"], ["cnsa", "cnsa"], ["vendor_detected", "vendor"]].map(([k, l]) => [k, t("col." + l)]);
+  const val = (s, k) => k === "tls" ? tlsSummary(s) : k === "key" ? keySummary(s) : k === "cnsa" ? cnsaLevel(s.cnsa) : s[k] ?? "";
   function drawTable() {
     const q = ($("#srch").value || "").toLowerCase();
     const rows = S.filter(s => (filter === "alle" || (filter === "hybrid" ? ["hybrid", "pq"].includes(s.kex_state) : s.kex_state === filter))
@@ -305,8 +311,8 @@ function renderReport(d) {
     $("#tbl").innerHTML = `<tr>${cols.map(([k, l]) => `<th data-k="${k}">${l}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>` +
       rows.map(s => `<tr class="r" data-id="${esc(s.id)}"><td class="mono">${esc(s.id)}</td><td>${esc(s.host)}${s.host !== s.ip ? `<div class="hint mono">${esc(s.ip)}</div>` : ""}</td>
         <td class="mono">${s.port}${s.transport === "udp" ? "/udp" : ""}</td><td>${esc(chanLabel(s.channel))}</td>
-        <td><span class="st"><i class="dot" style="background:${STATE_COLOR[s.kex_state] || "var(--unver)"}"></i>${esc(stateLabel(s.kex_state))}</span></td>
-        <td class="mono" style="font-size:12px">${esc(s.kex_group || "–")}</td><td>${esc(tlsSummary(s))}</td><td>${esc(keySummary(s))}</td><td>${esc(s.vendor_detected || "")}</td></tr>`).join("");
+        <td><span class="st"><i class="dot" style="background:${STATE_COLOR[s.kex_state] || "var(--unver)"}"></i>${esc(stateLabel(s.kex_state))}</span>${s.ppk ? ` <span class="tag" style="border-color:var(--hybrid)">${t("tag.ppk")}</span>` : ""}${s.mitigation ? ` <span class="tag">${t("mit.tag")}</span>` : ""}</td>
+        <td class="mono" style="font-size:12px">${esc(s.kex_group || "–")}</td><td>${esc(tlsSummary(s))}</td><td>${esc(keySummary(s))}</td><td>${cnsaBadge(s.cnsa)}</td><td>${esc(s.vendor_detected || "")}</td></tr>`).join("");
   }
   drawTable();
   $("#tbl").addEventListener("click", e => {
@@ -315,7 +321,7 @@ function renderReport(d) {
     const tr = e.target.closest("tr.r"); if (!tr) return;
     if (tr.nextElementSibling?.classList.contains("det")) return tr.nextElementSibling.remove();
     const s = S.find(x => x.id === tr.dataset.id);
-    tr.insertAdjacentHTML("afterend", `<tr class="det"><td colspan="9">${detailHtml(s)}</td></tr>`);
+    tr.insertAdjacentHTML("afterend", `<tr class="det"><td colspan="${cols.length}">${detailHtml(s)}</td></tr>`);
   });
   $("#flt").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; $$("#flt .chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); filter = c.dataset.f; drawTable(); });
   $("#srch").addEventListener("input", drawTable);
@@ -331,6 +337,7 @@ function renderReport(d) {
     $("#fp").textContent = t("r.copied");
   });
   $("#prt").addEventListener("click", () => window.print());
+  wireRegister(d);
   $("#rescan").addEventListener("click", async () => { const r = await api("/api/scans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...d.request, name: d.name }) }); go(`/scan/${r.id}`); });
 
   // aktiv seksjon i innholdsfortegnelsen
@@ -339,6 +346,117 @@ function renderReport(d) {
   $$("section.rs").forEach(s => obs.observe(s));
 }
 
+/* ------------------------------------------------------------ systemregister (#9) og POA&M (#10) */
+let REG_LABELS = null;
+const svcKey = s => `${String(s.host).toLowerCase().replace(/\.$/, "")}:${s.port}/${s.transport || "tcp"}`;
+const opts = (vals, cur, lab) => vals.map(v => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(lab(v))}</option>`).join("");
+function registerHtml(R, sid) {
+  if (!R) return "";
+  REG_LABELS = R.labels;
+  const crit = ["", "low", "medium", "high", "critical"];
+  const net = h => h.internet_auto ? "auto" : h.internet ? "yes" : "no";
+  const rows = R.hosts.map(h => `<tr data-host="${esc(h.key)}"${h.flagged ? ' class="flag"' : ""}>
+    <td><b>${esc(h.host)}</b><div class="hint mono">${esc(h.ips.join(" "))} · ${esc(h.services.join(" "))}</div></td>
+    <td><input class="inp" name="product" maxlength="200" value="${esc(h.product)}" placeholder="${esc(h.product_auto || "")}"></td>
+    <td><input class="inp" name="owner" maxlength="200" value="${esc(h.owner)}"></td>
+    <td><select class="inp" name="criticality">${opts(crit, h.criticality, v => R.labels.crit[v] || "–")}</select></td>
+    <td style="text-align:center"><input type="checkbox" name="long_term"${h.long_term ? " checked" : ""}></td>
+    <td><select class="inp" name="internet">${opts(["auto", "yes", "no"], net(h), v => v === "auto" ? `${t("reg.net.auto")}${h.internet_auto && h.internet != null ? ` (${h.internet ? t("reg.net.yes") : t("reg.net.no")})` : ""}` : t("reg.net." + v))}</select></td>
+    <td><input class="inp" name="notes" maxlength="1000" value="${esc(h.notes)}"></td>
+    <td><button class="btn ghost regsave" type="button">${t("reg.save")}</button><span class="hint regmsg"></span></td></tr>`).join("");
+  return `<div class="card reg" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <h3 style="margin:0">${t("reg.title")}</h3><a class="btn ghost noprint" href="/api/scans/${sid}/inventory.csv?${qs()}">${t("reg.csv")}</a></div>
+    <p class="hint">${t("reg.sub")}</p>
+    <details${R.hosts.length <= 20 ? " open" : ""}><summary class="hint">${t("reg.count", { n: R.hosts.length, f: R.hosts.filter(h => h.flagged).length })}</summary>
+    <div style="overflow-x:auto"><table class="svc regtbl"><tr><th>${t("reg.host")}</th><th>${t("reg.product")}</th><th>${t("reg.owner")}</th><th>${t("reg.crit")}</th>
+      <th>${t("reg.lt")}</th><th>${t("reg.net")}</th><th>${t("reg.notes")}</th><th></th></tr>${rows}</table></div></details></div>`;
+}
+function mitigationForm(s) {
+  const L = REG_LABELS, m = s.mitigation || {};
+  return `<form class="mitform card" data-svc="${esc(svcKey(s))}" style="margin-top:10px">
+    <h3 style="margin:0 0 6px">${t("mit.title")}</h3>
+    <label>${t("mit.reason")} <input class="inp" name="reason" maxlength="1000" required value="${esc(m.reason || "")}"></label>
+    <label>${t("mit.path")} <select class="inp" name="path">${opts(Object.keys(L.path), m.path || "poam", v => L.path[v])}</select></label>
+    <label>${t("mit.milestone")} <input class="inp" type="date" name="milestone" value="${esc(m.milestone || "")}"></label>
+    <div><b>${t("mit.measures")}:</b> ${Object.keys(L.measure).map(k => `<label class="chip${(m.measures || []).includes(k) ? " on" : ""}"><input type="checkbox" name="measures" value="${esc(k)}"${(m.measures || []).includes(k) ? " checked" : ""}>${esc(L.measure[k])}</label>`).join(" ")}</div>
+    <label>${t("mit.note")} <input class="inp" name="measures_note" maxlength="1000" value="${esc(m.measures_note || "")}"></label>
+    <div><button class="btn" type="submit">${t("mit.save")}</button>${s.mitigation ? ` <button class="btn ghost mitdel" type="button">${t("mit.remove")}</button>` : ""} <span class="hint regmsg"></span></div></form>`;
+}
+function poamHtml(R, sid) {
+  if (!R) return "";
+  const P = R.poam;
+  return `<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <h3 style="margin:0">${t("mit.list")}</h3><span class="noprint"><a class="btn ghost" href="/api/scans/${sid}/poam?${qs("format=csv")}">${t("mit.csv")}</a>
+      <button class="btn ghost" id="poamtxt" type="button">${t("mit.text")}</button></span></div>
+    ${P.length ? `<div style="overflow-x:auto"><table class="svc"><tr><th>${t("col.host")}</th><th>${t("reg.product")}</th><th>${t("reg.crit")}</th><th>${t("mit.reason")}</th><th>${t("mit.path")}</th><th>${t("mit.measures")}</th><th>${t("mit.milestone")}</th></tr>
+      ${P.map(e => `<tr><td class="mono">${esc(e.host)}:${esc(e.port)}/${esc(e.transport)}<div class="hint">${esc(e.algorithms)}</div></td><td>${esc(e.product)}</td><td>${esc(e.criticality)}</td>
+        <td>${esc(e.reason)}</td><td>${esc(e.path)}</td><td>${esc([...e.measures, e.measures_note].filter(Boolean).join("; "))}</td><td>${esc(e.milestone)}</td></tr>`).join("")}</table></div>`
+      : `<p class="hint">${t("mit.empty")}</p>`}</div>`;
+}
+async function regSend(url, method, body) {
+  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(r.status);
+}
+async function regRefresh(id) { const y = window.scrollY; await showScan(id); window.scrollTo(0, y); }
+function wireRegister(d) {
+  const root = $(".rlayout");
+  root.addEventListener("click", async e => {
+    const b = e.target.closest("button.regsave, button.mitdel"); if (!b) return;
+    const msg = $(".regmsg", b.parentElement);
+    try {
+      if (b.classList.contains("regsave")) {
+        const tr = b.closest("tr"), v = n => $(`[name=${n}]`, tr);
+        const net = v("internet").value;
+        await regSend(`/api/register/assets/${encodeURIComponent(tr.dataset.host)}`, "PUT", {
+          product: v("product").value, owner: v("owner").value, criticality: v("criticality").value,
+          long_term: v("long_term").checked, internet: net === "auto" ? null : net === "yes", notes: v("notes").value });
+      } else {
+        await regSend(`/api/register/mitigations/${encodeURIComponent(b.closest("form").dataset.svc)}`, "DELETE");
+      }
+      await regRefresh(d.id);
+    } catch { msg.textContent = " " + t("reg.err"); }
+  });
+  root.addEventListener("submit", async e => {
+    const f = e.target.closest("form.mitform"); if (!f) return;
+    e.preventDefault();
+    const fd = new FormData(f);
+    try {
+      await regSend(`/api/register/mitigations/${encodeURIComponent(f.dataset.svc)}`, "PUT", {
+        reason: fd.get("reason"), path: fd.get("path"), measures: fd.getAll("measures"),
+        measures_note: fd.get("measures_note"), milestone: fd.get("milestone") || null });
+      await regRefresh(d.id);
+    } catch { $(".regmsg", f).textContent = " " + t("reg.err"); }
+  });
+  root.addEventListener("change", e => { const c = e.target.closest(".mitform .chip"); if (c) c.classList.toggle("on", $("input", c).checked); });
+  $("#poamtxt")?.addEventListener("click", async () => {
+    const r = await fetch(`/api/scans/${encodeURIComponent(d.id)}/poam?${qs(`format=text&system=${encodeURIComponent($("#itsm").value)}`)}`);
+    if (!r.ok) return;
+    await navigator.clipboard?.writeText(await r.text());
+    $("#poamtxt").textContent = t("r.copied");
+  });
+}
+/* CNSA-samsvar (issue #7): 2 = CNSA 2.0, 1 = kun CNSA 1.0, 0 = ikke CNSA, "" = ikke vurdert */
+function cnsaLevel(c) { return c ? (c["2.0"] ? 2 : c["1.0"] ? 1 : 0) : ""; }
+function cnsaBadge(c) {
+  if (!c) return `<span class="hint">–</span>`;
+  const lv = cnsaLevel(c), col = ["var(--high)", "var(--medium)", "var(--low)"][lv];
+  const lab = [t("cnsa.none"), "1.0", "2.0"][lv] + (c.complete ? "" : "*");
+  const tip = (c.complete ? "" : t("cnsa.partial") + ": ") + c.deviations.map(d => d.text).join(" · ");
+  return `<span class="tag" style="border-color:${col};white-space:nowrap" title="${esc(tip)}">${esc(lab)}</span>`;
+}
+function cnsaCard(C) {
+  if (!C || !C.evaluated) return "";
+  const parts = [["cnsa2", "cnsa.2", "var(--low)"], ["cnsa1", "cnsa.1", "var(--medium)"], ["none", "cnsa.none", "var(--high)"]];
+  return `<div class="card" style="margin-top:14px"><b>${t("cnsa.title")}</b>
+    <div class="kexbar">${parts.map(([k, l, c]) => `<i title="${t(l)}: ${C[k]}" style="width:${C[k] / C.evaluated * 100}%;background:${c}"></i>`).join("")}</div>
+    <div class="legend">${parts.map(([k, l, c]) => `<span><i class="dot" style="background:${c}"></i>${t(l)} <b>${C[k]}</b></span>`).join("")}</div>
+    <div class="hint" style="margin-top:6px">${t("cnsa.hint", { e: C.evaluated, p: C.partial })}</div></div>`;
+}
+function enumOptions() {
+  const n = CFG?.enum_max ?? 25, def = CFG?.enum_groups ?? "auto";
+  const lab = { auto: t("adv.enum.auto", { n }), on: t("adv.enum.on"), off: t("adv.enum.off") };
+  return ["auto", "on", "off"].map(m => `<option value="${m}"${m === "auto" ? " selected" : ""}>${esc(lab[m])}${m === def && m !== "auto" ? " ★" : ""}</option>`).join("");
+}
 function svcLabel(S, t) { const s = S.find(x => x.id === t); return s ? `${s.host}:${s.port}` : t; }
 function tlsSummary(s) {
   if (!s.versions) return s.probe === "ssh" ? "SSH" : s.probe === "ike" ? "IKEv2" : "";
@@ -353,6 +471,9 @@ function detailHtml(s) {
   const kv = (k, v) => v ? `<div><b style="color:var(--tx)">${k}:</b> ${v}</div>` : "";
   let h = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 20px">`;
   if (s.hybrid_probe) h += kv(t("d.hybrid"), esc(`${s.hybrid_probe.version}, ${t("d.group")} ${s.hybrid_probe.group}${s.hybrid_probe.hrr ? " (HelloRetryRequest)" : ""}, ${s.hybrid_probe.cipher}`));
+  if (s.accepted_groups) h += Object.entries(s.accepted_groups).map(([v, gs]) =>
+    kv(t("d.accepted", { v: esc(v) }), gs.length ? gs.map(g => `<span class="tag" style="border-color:${/MLKEM|Kyber/.test(g) ? "var(--hybrid)" : "var(--classical)"}">${esc(g)}</span>`).join(" ") : t("d.none"))).join("");
+  if (s.hybrid_not_preferred) h += kv(t("d.notpref"), `<span class="err">${t("d.notpref.v")}</span>`);
   if (s.negotiated_cipher) h += kv(t("d.negotiated"), esc(`${s.negotiated_version} ${s.negotiated_cipher}`));
   if (s.server_header) h += kv(t("d.server"), esc(s.server_header));
   if (s.weak_ciphers) h += kv(t("d.weak"), esc(s.weak_ciphers.join(", ")));
@@ -363,12 +484,16 @@ function detailHtml(s) {
   if (s.mac_s2c) h += kv("MAC", `<span class="mono">${esc(s.mac_s2c.join(", "))}</span>`);
   if (s.chosen) h += kv(t("d.ike"), esc(Object.entries(s.chosen).filter(([k, v]) => v && k !== "dh_id").map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" · ")));
   if (s.chosen) h += kv(t("d.frag"), `${s.intermediate ? t("yes") : t("no")} / ${s.fragmentation ? t("yes") : t("no")}`);
+  if (s.ppk) h += kv(t("d.ppk"), t("d.ppk.v"));
   if (s.weak_accepted) h += kv(t("d.weakacc"), esc(`${s.weak_accepted.encr} / ${s.weak_accepted.dh}`));
+  if (s.cnsa) h += kv(t("d.cnsa"), (s.cnsa.complete ? "" : `<span class="hint">${t("cnsa.partial")}</span>`) +
+    (s.cnsa.deviations.length ? s.cnsa.deviations.map(d => `<div${d.level === 0 ? ' class="err"' : ""}>${esc(d.text)}</div>`).join("") : t("d.cnsa.ok")));
   if (s.scores) h += kv(t("d.sub"), esc(Object.entries(s.scores).filter(([, v]) => v != null).map(([k, v]) => `${k} ${v}`).join(" · ")));
   h += `</div>`;
   if (s.chain?.length) h += `<div style="margin-top:8px"><b style="color:var(--tx)">${t("d.chain")}</b>${s.chain.map((c, i) =>
     `<div class="mono" style="font-size:12px">${i}: ${esc(c.subject)} ← ${esc(c.issuer)} · ${esc(c.key.label)} · ${esc(c.sig_hash)} · ${c.lifetime_days} ${t("d.lifetime")} · ${c.expired ? `<span class="err">${t("d.expired")}</span>` : t("d.left", { n: c.days_left })}${c.self_signed ? ` · ${t("d.self")}` : ""}</div>`).join("")}</div>`;
   if (s.errors?.length) h += `<div class="hint" style="margin-top:6px">${s.errors.map(esc).join(" · ")}</div>`;
+  if (REG_LABELS) h += mitigationForm(s);
   return h;
 }
 function matrixHtml(M) {
@@ -397,6 +522,7 @@ function inventoryHtml(I) {
   }
   return `<div class="inv">
     <div class="card"><h3>${t("inv.kex")}</h3>${hbars(I.kex_groups, kexColor)}</div>
+    ${I.tls_groups?.length ? `<div class="card"><h3>${t("inv.accepted")}</h3>${hbars(I.tls_groups, kexColor)}</div>` : ""}
     <div class="card"><h3>${t("inv.tls")}</h3>${hbars(I.tls_versions, verColor)}</div>
     <div class="card"><h3>${t("inv.cert")}</h3>${hbars(I.cert_keys, keyColor)}</div>
     <div class="card"><h3>${t("inv.life")}</h3>${hbars(I.lifetimes, k => k.startsWith("≤ 100") ? "var(--low)" : k.startsWith("≤ 398") ? "var(--medium)" : "var(--elevated)")}</div>

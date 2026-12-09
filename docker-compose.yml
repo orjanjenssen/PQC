@@ -1,6 +1,8 @@
 services:
   pqsjekk:
-    build: .
+    build:
+      context: .
+      secrets: [ca]
     image: pqsjekk:latest
     container_name: pqsjekk
     restart: unless-stopped
@@ -13,3 +15,7 @@ services:
     # som ikke rutes fra docker-bridgen (og fjern da «ports»).
 volumes:
   pqdata:
+secrets:
+  ca:
+    # Valgfri CA for pip bak TLS-inspiserende proxy (BUILD_CA_FILE=/sti/ca.pem). Standard: tom.
+    file: ${BUILD_CA_FILE:-/dev/null}

@@ -16,10 +16,21 @@ tiltaksplan for 30/90/365 dager. Kjører kun internt; ingen data forlater server
 | STARTTLS: SMTP 25/587, IMAP 143, POP3 110, FTP 21, LDAP 389, XMPP 5222, PostgreSQL 5432, MySQL 3306, RDP 3389 | Protokollens egen oppgradering til TLS, deretter samme TLS-prober | Samme |
 | IoT/OT, VoIP, administrasjon, databaser (TLS-porter) | Profiler: `iot` (MQTTS 8883, AMQPS 5671, OPC UA 4843 …), `voip` (SIP-TLS 5061), `mgmt` (NETCONF 830, Kubernetes 6443, gNMI 9339 …), `db`, `ldap`, `remote`, `file`, `dns` (DoT 853) | Samme |
 | SSH | Leser serverens KEXINIT + vertsnøkler (paramiko, ingen innlogging) | `mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384` (CNSA 2.0-nivå), `sntrup761x25519-sha512` |
-| IKEv2 UDP/500 | IKE_SA_INIT med ADDKE1 = ML-KEM-768/1024 (RFC 9370) + klassisk fallback; COOKIE og INVALID_KE håndteres; egen probe for utdaterte DH-grupper 1/2/5 og RFC 5114-gruppene 22/23/24 (NSA PP-26-4956) | Responderen velger forslaget med ML-KEM |
+| IKEv2 UDP/500 | IKE_SA_INIT med ADDKE1 = ML-KEM-768/1024 (RFC 9370) + klassisk fallback; COOKIE og INVALID_KE håndteres; egen probe for utdaterte DH-grupper 1/2/5 og RFC 5114-gruppene 22/23/24 (NSA PP-26-4956); `USE_PPK` (RFC 8784) | Responderen velger forslaget med ML-KEM. PPK vises som eget merke (senker «høst nå», teller ikke som hybrid) |
 | DNS | DNSSEC-algoritmer, DKIM-nøkkelstørrelse (vanlige selektorer) | – |
 
 Proben trenger **ikke** OpenSSL 3.5 på verten; ClientHello bygges i Python.
+
+**Kartlegging av alle TLS-grupper** (valgfritt, «Flere mål og innstillinger»): én forbindelse per gruppe
+(TLS 1.3: hybrid/ML-KEM, x25519/x448, P-256/384/521, ffdhe2048–4096; TLS 1.2: ECDHE-kurver).
+TLS 1.3 sendes med tom `key_share`, så serveren svarer HelloRetryRequest for grupper den godtar.
+Resultatet vises i detaljraden og i inventaret, og gir funnet «Hybrid PQ støttes, men er ikke foretrukket»
+når serveren kan hybrid, men velger klassisk når klienten tilbyr begge (påvirker ikke scoren).
+Gir rundt 20 ekstra forbindelser per TLS-tjeneste; `TLS_ENUM_GROUPS=auto` (standard) kjører den bare når skannet
+har høyst `TLS_ENUM_MAX` (25) TLS-tjenester. `on` = alltid, `off` = aldri (kan da ikke slås på fra UI/API).
+For TLS 1.2 mot servere med ECDSA-sertifikat må sertifikatets kurve også stå i listen (RFC 8422);
+en gruppe regnes da bare som godtatt når ServerKeyExchange faktisk velger den, så kurver serveren
+rangerer lavere enn sertifikatkurven kan mangle i TLS 1.2-listen.
 
 ### Deploy (Docker på en Linux-VM i serversonen)
 
@@ -110,6 +121,18 @@ API: `/api/docs` (OpenAPI). `POST /api/scans`, `GET /api/scans/{id}?lang=nb|en`,
 `/api/scans/{id}/services.csv?lang=`, `/api/scans/{id}/ticket?system=…&format=text|csv&lang=…`,
 `/api/itsm`, `/export.json`. `/footprints.txt` er beholdt som alias for `ticket?system=footprints`.
 
+### Bygg bak TLS-inspiserende proxy
+
+Feiler `docker compose up --build` med `CERTIFICATE_VERIFY_FAILED` under `pip install`, inspiserer en proxy
+TLS-trafikken. Gi bygget proxyens CA. Verifiseringen skrus aldri av, og CA-fila havner ikke i imaget
+(BuildKit-secret):
+
+```bash
+cd /opt/pqc && sudo BUILD_CA_FILE=/etc/ssl/certs/<proxy-ca>.pem docker compose up -d --build
+```
+
+Uten `BUILD_CA_FILE` bygges imaget som vanlig.
+
 ### Demo (simulert nettverk)
 
 For visning og opplæring uten å skanne ekte utstyr. Kjører i en egen container ved siden av produksjon:
@@ -153,6 +176,26 @@ PQ_SSH_TARGET=<host>:22 .venv/bin/pytest -m network -s   # + OpenSSH 10 (mlkem76
 Nettverkstestene skriver ut sertifikatutsteder. Står det en intern proxy-CA der,
 svarte en TLS-inspiserende proxy, ikke målet.
 
+### Systemregister og mitigeringsplan (POA&M)
+
+Seksjon 04 har et **systemregister** per vert med det skanneren ikke kan se: produkt/modell/versjon (forslag fra
+banner/Server-header), eier, kritikalitet, «data med langtidsbeskyttelse» og «internetteksponert» (automatisk fra
+offentlig IP hvis ikke satt). Registeret lagres i SQLite og følger verten ved nye skann. Flaggede systemer
+(høy/kritisk, langtidsbeskyttelse eller internetteksponert) sorteres først i tiltaksplanen. Scoren endres ikke.
+Eksport: «Produktliste (CSV)» (`/api/scans/{id}/inventory.csv`).
+
+En tjeneste kan merkes **«kan ikke utbedres nå»** i detaljraden (begrunnelse, vei videre: POA&M / utskifting /
+isolering / akseptert risiko, kompenserende tiltak og milepæl). Listen vises i seksjon 06 og eksporteres som
+`poam?format=csv` eller `poam?format=text&system=<saksystem>`. API: `GET /api/register`,
+`PUT/DELETE /api/register/assets/{vert}` og `/api/register/mitigations/{vert}:{port}/{tcp|udp}`. Input valideres
+(lengde, faste verdier, dato), og CSV-celler har formelvern.
+
+### CNSA-samsvar
+
+Hver tjeneste får et eget **CNSA-merke** (2.0 / 1.0 / ikke CNSA, `*` = delvis vurdert) med avviksliste i detaljraden,
+et sammendragskort i rapporten, en kolonne i tjeneste-CSV-en og et funn på info-nivå. Merket påvirker **ikke** scoren –
+det er for virksomheter som følger NSAs CNSA-krav. Regler og forbehold: [docs/nsa-nsm-mapping.md](docs/nsa-nsm-mapping.md).
+
 ### Score
 
 0–100, 100 = høyest risiko. Lav 0–24, Middels 25–49, Forhøyet 50–69, Høy 70–100.
@@ -168,7 +211,7 @@ svarte en TLS-inspiserende proxy, ikke målet.
 ### Sikkerhet
 
 - **Skannepolicy** (`.env`):
-  - `SCAN_ALLOW`: nett som alltid kan skannes (standard RFC 1918).
+  - `SCAN_ALLOW`: nett som alltid kan skannes (standard RFC 1918 og IPv6 ULA `fc00::/7`). Loopback er ikke med som standard og må tillates eksplisitt.
   - `SCAN_ALLOW_DOMAINS`: offentlige domener (med underdomener) som kan skannes, f.eks. egne nettsider.
   - `SCAN_MODE=private` (standard) eller `public`. Offentlig modus tillater alle offentlige adresser og krever innlogging.
   - Loopback, link-local og sky-metadata (169.254.169.254), CGNAT, multicast og private nett avvises alltid hvis de ikke står i `SCAN_ALLOW`. Navn løses én gang, og probene går mot IP-en (vern mot DNS-rebinding).

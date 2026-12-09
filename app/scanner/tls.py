@@ -242,6 +242,14 @@ def _parse_ske_group(body: bytes, cipher: int) -> int | None:
     return None
 
 
+def _parse_ske_dh_bits(body: bytes) -> int | None:
+    # DHE: dh_p<1..2^16-1> først i ServerKeyExchange
+    if len(body) < 3:
+        return None
+    p = body[2:2 + u16(body, 0)]
+    return int.from_bytes(p, "big").bit_length() if p else None
+
+
 def tls12_kex_label(info: dict) -> str:
     """Navn på nøkkelutvekslingen i et TLS <= 1.2-håndtrykk."""
     g = info.get("group")
@@ -310,7 +318,10 @@ def probe_version(host, port, sni, version, timeout=6.0, starttls=None) -> dict 
         if t == 11 and version <= 0x0303:
             sh["certs"] = _parse_tls12_cert_msg(b)
         if t == 12:
-            sh["group"] = _parse_ske_group(b, sh["cipher"])
+            if CIPHER_NAMES.get(sh["cipher"], "").startswith("DHE-"):
+                sh["dh_bits"] = _parse_ske_dh_bits(b)
+            else:
+                sh["group"] = _parse_ske_group(b, sh["cipher"])
     return sh
 
 
@@ -327,7 +338,10 @@ def _key_info(pub) -> dict:
         return {"type": "Ed448", "bits": 456, "label": "Ed448"}
     if isinstance(pub, dsa.DSAPublicKey):
         return {"type": "DSA", "bits": pub.key_size, "label": f"DSA-{pub.key_size}"}
-    return {"type": "ukjent", "bits": 0, "label": type(pub).__name__}
+    n = type(pub).__name__  # cryptography >= 47 kjenner ML-DSA (MLDSA44/65/87PublicKey)
+    if n.startswith("MLDSA") and n[5:7].isdigit():
+        return {"type": "ML-DSA", "bits": 0, "label": f"ML-DSA-{n[5:7]}"}
+    return {"type": "ukjent", "bits": 0, "label": n}
 
 
 def describe_cert(der: bytes) -> dict:
@@ -337,7 +351,11 @@ def describe_cert(der: bytes) -> dict:
     except Exception:  # f.eks. ML-DSA som cryptography ikke kjenner
         oid = c.public_key_algorithm_oid.dotted_string if hasattr(c, "public_key_algorithm_oid") else "?"
         key = {"type": "PQ/ukjent", "bits": 0, "label": f"OID {oid}"}
-        if oid.startswith("2.16.840.1.101.3.4.3.1"):
+        mldsa = {"2.16.840.1.101.3.4.3.17": "ML-DSA-44", "2.16.840.1.101.3.4.3.18": "ML-DSA-65",
+                 "2.16.840.1.101.3.4.3.19": "ML-DSA-87"}
+        if oid in mldsa:
+            key = {"type": "ML-DSA", "bits": 0, "label": mldsa[oid]}
+        elif oid.startswith("2.16.840.1.101.3.4.3.1"):
             key = {"type": "ML-DSA", "bits": 0, "label": "ML-DSA"}
 
     def cn(name):
@@ -409,7 +427,83 @@ def fetch_chain(host, port, sni, timeout=6.0, starttls=None, http=True) -> dict:
 
 
 # ------------------------------------------------------------ samlet
-def scan_tls(host, port, sni=None, timeout=6.0, starttls=None) -> dict:
+# Grupper som kartlegges én om gangen (issue #8). Rekkefølge: PQ/hybrid, EC, FFDHE.
+ENUM_GROUPS_13 = [0x11EC, 0x11EB, 0x11ED, 0x0200, 0x0201, 0x0202, 0x6399,
+                  0x001D, 0x001E, 0x0017, 0x0018, 0x0019, 0x0100, 0x0101, 0x0102]
+# TLS 1.2: bare ECDHE-kurver (RFC 8422). FFDHE i 1.2 (RFC 7919) faller ofte stille tilbake til andre grupper.
+ENUM_GROUPS_12 = [0x001D, 0x001E, 0x0017, 0x0018, 0x0019]
+CIPHERS_ECDHE12 = [0xC02B, 0xC02F, 0xC02C, 0xC030, 0xCCA9, 0xCCA8, 0xC009, 0xC013, 0xC00A, 0xC014,
+                   0xC023, 0xC027, 0xC024, 0xC028]
+
+
+def probe_group13(host, port, sni, group, timeout=6.0, starttls=None) -> bool:
+    """TLS 1.3 med bare én gruppe i supported_groups og TOM key_share.
+    Godtar serveren gruppen, svarer den HelloRetryRequest (eller ServerHello) som velger den.
+    Uten key_share trengs ingen gyldig nøkkel, så alle grupper kan testes likt."""
+    s = _open(host, port, timeout, starttls, sni)
+    try:
+        s.sendall(build_client_hello(sni, groups=[group], key_shares=[], ciphers=CIPHERS_13))
+        msgs = read_handshake(s)
+    except (TLSAlert, ConnectionError, socket.timeout, TimeoutError, OSError):
+        return False
+    finally:
+        s.close()
+    sh = next((parse_server_hello(b) for t, b in msgs if t == 2), None)
+    return bool(sh and sh["version"] == 0x0304 and sh.get("group") == group)
+
+
+def probe_group12(host, port, sni, group, timeout=6.0, starttls=None, cert_curve=None) -> bool:
+    """TLS 1.2 med én kurve og bare ECDHE-chiffer; kurven leses fra ServerKeyExchange.
+    I TLS 1.2 gjelder supported_groups også sertifikatets kurve (RFC 8422 5.1.1). Har serveren et
+    ECDSA-sertifikat og avviser den rene listen, prøves [gruppe, sertifikatkurve] – og gruppen regnes
+    bare som godtatt når ServerKeyExchange faktisk velger den."""
+    if _probe_group12(host, port, sni, [group], timeout, starttls) == group:
+        return True
+    if cert_curve and cert_curve != group:
+        return _probe_group12(host, port, sni, [group, cert_curve], timeout, starttls) == group
+    return False
+
+
+def _probe_group12(host, port, sni, groups, timeout, starttls) -> int | None:
+    s = _open(host, port, timeout, starttls, sni)
+    try:
+        s.sendall(build_client_hello(sni, version=0x0303, groups=groups, ciphers=CIPHERS_ECDHE12))
+        msgs = read_handshake(s, want_until=(12,))
+    except (TLSAlert, ConnectionError, socket.timeout, TimeoutError, OSError):
+        return None
+    finally:
+        s.close()
+    sh = next((parse_server_hello(b) for t, b in msgs if t == 2), None)
+    if not sh or sh["version"] != 0x0303:
+        return None
+    ske = next((b for t, b in msgs if t == 12), None)
+    return _parse_ske_group(ske, sh["cipher"]) if ske else None
+
+
+CERT_CURVES = {"ECDSA P-256": 0x0017, "ECDSA P-384": 0x0018, "ECDSA P-521": 0x0019}
+
+
+def enumerate_groups(host, port, sni, *, tls13=True, tls12=True, timeout=6.0, starttls=None,
+                     cert_curve=None) -> dict:
+    """Kartlegg hvilke grupper serveren godtar. Én forbindelse per gruppe og versjon."""
+    out = {}
+    if tls13:
+        out["TLS 1.3"] = [GROUP_NAMES[g] for g in ENUM_GROUPS_13
+                          if _safe(probe_group13, host, port, sni, g, timeout, starttls)]
+    if tls12:
+        out["TLS 1.2"] = [GROUP_NAMES[g] for g in ENUM_GROUPS_12
+                          if _safe(probe_group12, host, port, sni, g, timeout, starttls, cert_curve)]
+    return out
+
+
+def _safe(fn, *a) -> bool:
+    try:
+        return fn(*a)
+    except Exception:  # noqa: BLE001 – en feilet probe betyr bare «ikke bekreftet»
+        return False
+
+
+def scan_tls(host, port, sni=None, timeout=6.0, starttls=None, enum_groups=False) -> dict:
     sni = sni or host
     r = {"protocol": "tls", "versions": {}, "errors": []}
     # 1) hybrid-probe
@@ -468,6 +562,8 @@ def scan_tls(host, port, sni=None, timeout=6.0, starttls=None) -> dict:
         r["kex_state"] = "classical"
         r["kex_group"] = tls12_kex_label(tls12_info)
         r["tls12_cipher"] = CIPHER_NAMES.get(tls12_info["cipher"], hex(tls12_info["cipher"]))
+    if tls12_info and tls12_info.get("dh_bits"):
+        r["dh_bits"] = tls12_info["dh_bits"]
     if "kex_state" not in r and "hybrid_probe" in r:
         # Serveren svarte (TLS <= 1.2), men versjonsprobene ga ingen gruppe
         r["kex_state"] = "classical"
@@ -480,6 +576,18 @@ def scan_tls(host, port, sni=None, timeout=6.0, starttls=None) -> dict:
         r["errors"].append(f"sertifikat: {e.__class__.__name__}: {e}")
         if tls12_info and tls12_info.get("certs"):
             r["chain"] = [describe_cert(c) for c in tls12_info["certs"][:6]]
+
+    # 5) kartlegg alle grupper (valgfritt, issue #8)
+    if enum_groups and (r["versions"].get("TLS 1.3") or r["versions"].get("TLS 1.2")):
+        leaf_key = r["chain"][0]["key"]["label"] if r.get("chain") else None
+        r["accepted_groups"] = enumerate_groups(host, port, sni, tls13=bool(r["versions"].get("TLS 1.3")),
+                                                tls12=bool(r["versions"].get("TLS 1.2")),
+                                                timeout=timeout, starttls=starttls,
+                                                cert_curve=CERT_CURVES.get(leaf_key))
+        acc13 = r["accepted_groups"].get("TLS 1.3", [])
+        if r.get("kex_state") == "classical" and any(GROUP_NAMES[g] in acc13 for g in HYBRID_GROUPS):
+            # Serveren kan hybrid, men valgte klassisk da begge ble tilbudt (serverpreferanse)
+            r["hybrid_not_preferred"] = True
 
     if "kex_state" not in r:
         r["kex_state"] = "unverifiable"

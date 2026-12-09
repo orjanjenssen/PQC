@@ -186,3 +186,11 @@ select.inp{font-family:var(--sans)}
 /* demo-modus */
 .demobar{background:repeating-linear-gradient(135deg,#f59e0b,#f59e0b 14px,#d97706 14px,#d97706 28px);color:#111;font-weight:700;text-align:center;padding:6px 12px;font-size:13px;letter-spacing:.02em}
 @media print{.demobar{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* systemregister (#9) og POA&M (#10) */
+.regtbl .inp{min-width:120px;width:100%}
+.regtbl tr.flag td:first-child{box-shadow:inset 3px 0 0 var(--high)}
+.mitform{display:grid;gap:8px}
+.mitform label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mitform .inp{flex:1;min-width:200px}
+.mitform .chip{display:inline-flex;margin:2px}

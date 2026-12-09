@@ -227,7 +227,65 @@
     "set.reset": "Tilbakestill",
     "set.local": "Lagres i denne nettleseren. Serverens standard settes med DEFAULT_LANG og DEFAULT_ITSM i .env.",
     "demo.banner": "DEMO – alle enheter er simulert inne i denne containeren. Ingen ekte nett skannes.",
-    "demo.tag": "DEMO"
+    "demo.tag": "DEMO",
+    "adv.enum": "Kartlegg alle TLS-grupper",
+    "adv.enum.auto": "Auto (små skann, ≤ {n} TLS-tjenester)",
+    "adv.enum.on": "På (alltid)",
+    "adv.enum.off": "Av",
+    "adv.enum.hint": "Én forbindelse per gruppe – rundt 20 ekstra per TLS-tjeneste.",
+    "adv.enum.locked": "Slått av av administrator (TLS_ENUM_GROUPS=off).",
+    "d.accepted": "Godtatte grupper ({v})",
+    "d.none": "ingen bekreftet",
+    "d.notpref": "Hybrid-rekkefølge",
+    "d.notpref.v": "støttes, men serveren foretrekker klassisk",
+    "inv.accepted": "TLS-grupper som godtas (kartlagt)",
+    "col.cnsa": "CNSA",
+    "cnsa.title": "CNSA-samsvar (eget merke, påvirker ikke score)",
+    "cnsa.2": "CNSA 2.0",
+    "cnsa.1": "Kun CNSA 1.0",
+    "cnsa.none": "Ikke CNSA",
+    "cnsa.partial": "delvis vurdert",
+    "cnsa.hint": "{e} tjenester vurdert, {p} delvis (bare forhandlede algoritmer er sett – slå på TLS-gruppekartlegging for full TLS-vurdering). Grunnlag: CNSA 2.0, RFC 9151 (TLS), RFC 9212 (SSH).",
+    "d.cnsa": "CNSA-avvik",
+    "d.cnsa.ok": "ingen avvik funnet",
+    "d.ppk": "PPK (RFC 8784)",
+    "d.ppk.v": "støttet – kvantesikker mot «høst nå» (forutsatt sterk, hemmelig PPK)",
+    "tag.ppk": "PPK",
+    "reg.title": "Systemregister – eier og kritikalitet",
+    "reg.sub": "Felter som skanneren ikke kan se (NSA steg 1). Lagres per vert og følger med ved nye skann. Flaggede systemer (høy/kritisk, langtidsbeskyttelse eller internetteksponert) prioriteres først i tiltaksplanen. Påvirker ikke scoren.",
+    "reg.host": "Vert",
+    "reg.product": "Produkt/modell/versjon",
+    "reg.owner": "Eier",
+    "reg.crit": "Kritikalitet",
+    "reg.lt": "Langtidsbeskyttelse",
+    "reg.net": "Internett",
+    "reg.auto": "auto",
+    "reg.save": "Lagre",
+    "reg.saved": "Lagret",
+    "reg.err": "Kunne ikke lagre",
+    "reg.notes": "Merknad",
+    "reg.csv": "Produktliste (CSV)",
+    "reg.flag": "flagget",
+    "reg.net.auto": "Auto",
+    "reg.net.yes": "Ja",
+    "reg.net.no": "Nei",
+    "mit.title": "Kan ikke utbedres nå (POA&M)",
+    "mit.reason": "Begrunnelse",
+    "mit.path": "Vei videre",
+    "mit.measures": "Kompenserende tiltak",
+    "mit.note": "Andre tiltak",
+    "mit.milestone": "Milepæl",
+    "mit.save": "Merk som unntak",
+    "mit.remove": "Fjern unntak",
+    "mit.list": "Mitigeringsplan (POA&M)",
+    "mit.empty": "Ingen tjenester er merket. Åpne en tjeneste i tabellen (03) for å registrere unntak.",
+    "mit.csv": "POA&M (CSV)",
+    "mit.text": "POA&M som tekst",
+    "mit.tag": "unntak",
+    "plan.flagged": "{n} flaggede systemer",
+    "plan.deferred": "{n} med unntak",
+    "plan.flagged1": "1 flagget system",
+    "reg.count": "{n} verter, {f} flagget"
   },
   "report": {
     "dim": {
@@ -338,7 +396,58 @@
         "area": "Autentisering i IKEv2 (sertifikat/PSK)",
         "how": "Proben ser bare nøkkelutvekslingen, ikke AUTH"
       }
-    ]
+    ],
+    "cnsa_dev": {
+      "old_tls": "utgått protokoll: {alg}",
+      "tls12": "{alg} godtas (CNSA 2.0 krever TLS 1.3)",
+      "group": "nøkkelutveksling: {alg}",
+      "dh_small": "for liten DH: {alg} (krav ≥ 3072)",
+      "dh_unknown": "DH-størrelse ukjent: {alg}",
+      "rsa_kx": "RSA-nøkkeltransport: {alg}",
+      "cipher": "chiffer (krav AES-256-GCM/SHA-384): {alg}",
+      "cert_key": "sertifikatnøkkel: {alg}",
+      "cert_hash": "sertifikatsignatur med {alg} (krav SHA-384/512)",
+      "ssh_kex": "SSH-nøkkelutveksling: {alg}",
+      "ssh_hostkey": "SSH-vertsnøkkel: {alg}",
+      "ssh_enc": "SSH-chiffer: {alg}",
+      "ssh_mac": "SSH-MAC: {alg}",
+      "ike_dh": "IKEv2-nøkkelutveksling: {alg}",
+      "ike_encr": "IKEv2-kryptering: {alg}",
+      "ike_prf": "IKEv2-PRF: {alg}",
+      "ike_integ": "IKEv2-integritet: {alg}",
+      "ike_weak": "IKEv2 godtok svakt forslag: {alg}"
+    },
+    "cnsa_level": {
+      "0": "Ikke CNSA – ",
+      "1": "Kun CNSA 1.0 – "
+    },
+    "register": {
+      "yes": "ja",
+      "no": "nei",
+      "crit": {
+        "": "",
+        "low": "Lav",
+        "medium": "Middels",
+        "high": "Høy",
+        "critical": "Kritisk"
+      },
+      "path": {
+        "poam": "POA&M – venter på oppdatering/fastvare",
+        "replace": "Utskifting av maskinvare",
+        "isolate": "Isolering",
+        "accept": "Akseptert risiko (tidsbegrenset)"
+      },
+      "measure": {
+        "segment": "Segmentering (eget VLAN/VRF med ACL)",
+        "restrict_path": "Begrens trafikkvei til kjente peerer",
+        "pq_tunnel": "Transport i PQ-beskyttet tunnel (hybrid IKEv2/TLS)",
+        "short_rekey": "Kort nøkkellevetid / hyppig rekey",
+        "disable_service": "Slå av ubrukt tjeneste/protokoll",
+        "monitor": "Logging og overvåking"
+      },
+      "poam_title": "Mitigeringsplan (POA&M) – {name}",
+      "poam_empty": "Ingen tjenester er merket «kan ikke utbedres nå»."
+    }
   },
   "findings": {
     "sslv3": {
@@ -460,6 +569,21 @@
       "title": "Hybrid PQ-nøkkelutveksling er på plass",
       "detail": "Disse tjenestene forhandlet fram en hybrid (klassisk + ML-KEM/sntrup) nøkkelutveksling.",
       "fix": "Behold, og vurder å kreve PQ («required») når alle klienter støtter det."
+    },
+    "hybrid_not_preferred": {
+      "title": "Hybrid PQ støttes, men er ikke foretrukket",
+      "detail": "Serveren godtar en hybrid gruppe når den testes alene, men valgte en klassisk gruppe da klienten tilbød begge. Klienter med PQ-støtte får dermed ikke hybrid nøkkelutveksling.",
+      "fix": "Sett den hybride gruppen først i serverens gruppeliste (serverpreferanse), og behold klassiske grupper som reserve."
+    },
+    "cnsa_gap": {
+      "title": "Ikke CNSA 1.0-godkjent kurve, nøkkel eller algoritme",
+      "detail": "Tjenestene bruker eller godtar algoritmer utenfor CNSA 1.0 (f.eks. P-256, X25519, RSA under 3072 bit, AES-128 eller SHA-256-signatur). Dette er et samsvarsmerke for virksomheter som følger NSAs CNSA-krav, ikke en sårbarhet, og det påvirker ikke scoren.",
+      "fix": "Der CNSA gjelder: begrens til P-384/ML-KEM-1024, ECDSA P-384 eller RSA ≥ 3072 (på sikt ML-DSA-87), AES-256 og SHA-384/512. Se avvikslisten per tjeneste i detaljraden."
+    },
+    "ike_ppk": {
+      "title": "IKEv2 med post-kvante forhåndsdelt nøkkel (PPK)",
+      "detail": "Responderen svarte USE_PPK (RFC 8784). PPK blandes inn i nøkkelmaterialet, så trafikken er beskyttet mot «høst nå, dekrypter senere» selv om DH-gruppen er klassisk. Proben kan ikke se om PPK er påkrevd eller valgfri; er den valgfri, kan peerer uten PPK fortsatt koble til klassisk.",
+      "fix": "Bruk «required» for alle peerer som støtter PPK, sørg for minst 256 bit tilfeldig PPK per peer, og planlegg overgang til ML-KEM (RFC 9370) der plattformen støtter det."
     }
   },
   "itsm": {
@@ -495,7 +619,34 @@
       "tls1.3",
       "leverandør",
       "sertifikatnøkkel",
-      "utløper"
+      "utløper",
+      "cnsa"
+    ],
+    "inventory": [
+      "vert",
+      "ip",
+      "tjenester",
+      "produkt",
+      "eier",
+      "kritikalitet",
+      "langtidsbeskyttelse",
+      "internetteksponert",
+      "nøkkelutveksling",
+      "tilstand",
+      "cnsa",
+      "unntak",
+      "merknad"
+    ],
+    "poam": [
+      "produkt",
+      "tjeneste",
+      "berørt algoritme",
+      "kritikalitet",
+      "eier",
+      "begrunnelse",
+      "vei videre",
+      "kompenserende tiltak",
+      "milepæl"
     ]
   }
 }

@@ -6,6 +6,7 @@ from datetime import date, timedelta
 
 from .. import i18n
 from . import findings as FD
+from . import cnsa as CNSA
 from . import vendors
 
 WEIGHTS = {"hygiene": 0.21, "hndl": 0.40, "trust": 0.13, "agility": 0.13, "vendor": 0.13}
@@ -20,6 +21,7 @@ def _l(lang: str) -> dict:
 CHANNEL_VALUE = {"vpn": 3.0, "db": 2.8, "ssh": 2.5, "remote": 2.5, "ldaps": 2.2, "mgmt": 2.2, "iot": 2.2,
                  "voip": 2.0, "mail": 2.0, "file": 1.8, "dns": 1.5, "web": 1.5}
 CHANNEL_ORDER = ["vpn", "db", "ssh", "remote", "ldaps", "mgmt", "iot", "voip", "mail", "file", "dns", "web"]
+PPK_RISK = 20  # IKEv2 med PPK (issue #4)
 KEX_RISK = {"hybrid": 0, "pq": 0, "draft": 55, "classical": 100, "unverifiable": 60}
 
 
@@ -124,6 +126,10 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
                 h.append(85); issues["ike_weak"].append(sid)
             if st == "classical" and not s.get("intermediate"):
                 issues["ike_no_intermediate"].append(sid)
+            if s.get("ppk"):
+                issues["ike_ppk"].append(sid)
+        if s.get("hybrid_not_preferred"):
+            issues["hybrid_not_preferred"].append(sid)  # info om rekkefølge, påvirker ikke score
         if st == "draft":
             issues["draft_kyber"].append(sid)
         if st == "unverifiable":
@@ -135,6 +141,10 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
 
         hygiene = max(h)
         hndl = KEX_RISK.get(st, 60)
+        if s.get("ppk"):
+            # RFC 8784: PPK blandes inn i nøkkelmaterialet og beskytter mot «høst nå» selv med klassisk DH.
+            # Ikke 0: PPK er ofte «optional», og da kan peerer uten PPK fortsatt koble til klassisk.
+            hndl = min(hndl, PPK_RISK)
 
         # Tillitsankre
         trust = None
@@ -177,6 +187,11 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
             vendor = 35
         else:
             vendor = 50
+
+        # CNSA-samsvar: eget merke, påvirker ikke scoren (issue #7)
+        s["cnsa"] = CNSA.evaluate(s, lang)
+        if s["cnsa"] and not s["cnsa"]["1.0"]:
+            issues["cnsa_gap"].append(sid)
 
         per[sid] = {"hygiene": hygiene, "hndl": hndl, "trust": trust, "agility": agility, "vendor": vendor}
         s["scores"] = per[sid]
@@ -222,6 +237,7 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
         "kex_counts": {"hybrid": counts["hybrid"] + counts["pq"], "classical": counts["classical"],
                        "draft": counts["draft"], "unverifiable": counts["unverifiable"]},
         "findings": findings,
+        "cnsa": CNSA.summary(services),
         "matrix": matrix(services),
         "inventory": inventory(services, dinfo, lang),
         "plan": plan(findings, today, lang),
@@ -265,11 +281,13 @@ def matrix(services) -> dict:
 
 
 def inventory(services, dinfo, lang: str = "nb") -> dict:
-    inv = {k: Counter() for k in ("tls_versions", "kex_groups", "cert_keys", "sig_hash", "ssh_kex", "ssh_hostkeys",
+    inv = {k: Counter() for k in ("tls_versions", "kex_groups", "tls_groups", "cert_keys", "sig_hash", "ssh_kex", "ssh_hostkeys",
                                   "ike", "vendors", "lifetimes")}
     for s in services:
         if s.get("kex_group"):
             inv["kex_groups"][s["kex_group"]] += 1
+        for g in sorted({g for gs in (s.get("accepted_groups") or {}).values() for g in gs}):
+            inv["tls_groups"][g] += 1
         for v, ok in s.get("versions", {}).items():
             if ok:
                 inv["tls_versions"][v] += 1
@@ -285,7 +303,8 @@ def inventory(services, dinfo, lang: str = "nb") -> dict:
         for k in s.get("hostkeys", []):
             inv["ssh_hostkeys"][f'{k["type"]} {k["bits"]}'] += 1
         if s.get("chosen"):
-            inv["ike"][f'{s["chosen"]["encr"]} / {s["chosen"]["dh"]}' + (f' + {s["chosen"]["addke"]}' if s["chosen"]["addke"] else "")] += 1
+            inv["ike"][f'{s["chosen"]["encr"]} / {s["chosen"]["dh"]}' + (f' + {s["chosen"]["addke"]}' if s["chosen"]["addke"] else "")
+                       + (" + PPK" if s.get("ppk") else "")] += 1
         inv["vendors"][s.get("vendor_detected") or _l(lang)["unknown_vendor"]] += 1
     out = {k: v.most_common(12) for k, v in inv.items()}
     out["domains"] = dinfo.get("domains", {})

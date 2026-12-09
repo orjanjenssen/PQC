@@ -120,7 +120,7 @@ Probens forslag (i rekkefølge): ① AES-GCM + DH {19,20,21,31,14} + ADDKE1 {ML-
 | T09 | R-A | `crypto ikev2 cookie-challenge 1` | COOKIE håndteres. Samme resultat som T01 |
 | T10 | R-A | `crypto ikev2 fragmentation` av/på | `fragmentation` true/false stemmer med konfig |
 | T11 | R-C | 17.x, klassisk `group 19 20` | `classical`. **Viktig:** enheten må ignorere ukjent transform type 6 og velge forslag ③/④, ikke svare INVALID_SYNTAX/NO_PROPOSAL |
-| T12 | R-C | 17.x med PPK (`ppk manual` i keyring) | `classical`. PPK er ikke synlig for proben (se §7) |
+| T12 | R-C | 17.x med PPK (`ppk manual id … key … [required]` i keyring) | `classical` + `ppk: true` (USE_PPK i svaret), PPK-merke i tabellen og funnet «IKEv2 med PPK». Kjør også uten `required` og med en peer uten PPK; noter om USE_PPK kommer i IKE_SA_INIT før profilen er valgt (se §7) |
 | T13 | R-D | 15.x, default policy | `classical`. Noter `weak_accepted` hvis gr. 2/5 er med |
 | T14 | R-C/R-D | Proposal med `group 2 5 14` | `weak_accepted.dh` = «MODP-1024 (gr.2)» → funn i rapporten |
 | T15 | S-A | 9300X/9500X 26.x, som T01 | `hybrid` (hvis plattformen støtter ML-KEM ⚠️), ellers som T11 |
@@ -141,9 +141,9 @@ Probens forslag (i rekkefølge): ① AES-GCM + DH {19,20,21,31,14} + ADDKE1 {ML-
 
 ## 7. Kjente begrensninger
 
-- **PPK (RFC 8784):** Gir kvantesikkerhet, men forhandles med `USE_PPK`-notify som initiator må sende.
-  Proben sender den ikke i dag, så PPK-enheter vises som `classical`. Forslag: legg til `USE_PPK` (16435)
-  i proben og vis det som eget felt.
+- **PPK (RFC 8784):** Proben sender `USE_PPK` (16435) i IKE_SA_INIT og setter `ppk: true` når responderen svarer med den.
+  Fravær beviser ikke at PPK mangler: IKEv2-profilen (og dermed keyringen) velges ofte først i IKE_AUTH ut fra identitet,
+  som proben ikke sender. Proben kan heller ikke se om PPK er `required` eller valgfri. T12 avklarer hvordan IOS XE oppfører seg.
 - **ML-KEM-transform-ID-er** 35/36/37 (ADDKE1 = transform type 6) følger draft-ietf-ipsecme-ikev2-mlkem.
   T01–T04 bekrefter om Cisco bruker samme ID-er.
 - Proben ser kun **responder**-rollen. Hva enheten foreslår som initiator mot andre peers ses bare i
