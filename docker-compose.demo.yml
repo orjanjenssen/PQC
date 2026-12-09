@@ -1,0 +1,47 @@
+# PQ-sjekk DEMO – simulert nettverk for visning og opplæring (issue #14).
+#
+#   docker compose -f docker-compose.demo.yml up -d --build
+#   http://<vm>:8081   (bruker: demo, passord: DEMO_PASS, standard «demo»)
+#
+# Helt adskilt fra produksjon: eget image, egen container, eget volum, egen port.
+# Skanner KUN 127.0.10.0/24 inne i egen container – ingen trafikk ut i nettet.
+services:
+  pqsjekk-demo:
+    build:
+      context: .
+      dockerfile: demo/Dockerfile
+    image: pqsjekk-demo:latest
+    container_name: pqsjekk-demo
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    environment:
+      DEMO: "1"
+      SCAN_ALLOW: "127.0.10.0/24"
+      SCAN_MODE: "private"
+      SCAN_ALLOW_DOMAINS: ""
+      DNS_SERVERS: ""
+      PQ_USER: "demo"
+      PQ_PASS: "${DEMO_PASS:-demo}"
+      DEFAULT_LANG: "${DEMO_LANG:-nb}"
+      DEFAULT_ITSM: "${DEMO_ITSM:-servicenow}"
+      SCAN_TIMEOUT: "3"
+    # Lar ikke-root-brukeren i containeren lytte på lave porter (22, 25, 443, 500 …) – gjelder kun denne containeren.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    extra_hosts:
+      - "vpn-hub01.demo.test:127.0.10.11"
+      - "rtr-branch02.demo.test:127.0.10.12"
+      - "fw-edge01.demo.test:127.0.10.13"
+      - "sw-core01.demo.test:127.0.10.14"
+      - "portal.demo.test:127.0.10.15"
+      - "legacy-web.demo.test:127.0.10.16"
+      - "jump01.demo.test:127.0.10.17"
+      - "mail01.demo.test:127.0.10.18"
+      - "db01.demo.test:127.0.10.19"
+      - "iot-gw01.demo.test:127.0.10.20"
+      - "ldap01.demo.test:127.0.10.21"
+    volumes:
+      - pqdemo:/data
+volumes:
+  pqdemo:

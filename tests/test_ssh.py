@@ -110,6 +110,20 @@ class TestScanSshClassification:
         assert r["vendor"] == "OpenSSH"
         assert r["weak_kex"] == []
 
+    @pytest.mark.parametrize("kex", [
+        ["mlkem768nistp256-sha256", "ecdh-sha2-nistp256"],              # Cisco-dokumentasjonens servereksempel
+        ["mlkem768x25519-sha256", "mlkem768nistp256-sha256", "ecdh-sha2-nistp384"],
+        ["mlkem1024nistp384-sha384", "ecdh-sha2-nistp256"],             # CNSA 2.0-nivå
+        ["mlkem1024nistp384-sha384", "mlkem768nistp256-sha256", "mlkem768x25519-sha256"],  # kun PQC (ingen klassisk reserve)
+    ])
+    def test_cisco_pqc_kex_names(self, kex):
+        """Navnene fra Ciscos «Post Quantum Cryptography for SSHv2 sessions» skal gi hybrid."""
+        r = self._scan(b"SSH-2.0-Cisco-1.25\r\n", kex=kex)
+        assert r["kex_state"] == "hybrid"
+        assert r["kex_group"] == kex[0]
+        assert set(r["pq_kex"]) == {k for k in kex if k.startswith("mlkem")}
+        assert r["vendor"] == "Cisco" and r["weak_kex"] == []
+
     def test_classical_cisco_with_weak_algorithms(self):
         r = self._scan(b"SSH-2.0-Cisco-1.25\r\n",
                        kex=["diffie-hellman-group14-sha1", "diffie-hellman-group1-sha1"],
