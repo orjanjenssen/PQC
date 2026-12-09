@@ -310,7 +310,7 @@ function renderReport(d) {
     $("#tbl").innerHTML = `<tr>${cols.map(([k, l]) => `<th data-k="${k}">${l}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>` +
       rows.map(s => `<tr class="r" data-id="${esc(s.id)}"><td class="mono">${esc(s.id)}</td><td>${esc(s.host)}${s.host !== s.ip ? `<div class="hint mono">${esc(s.ip)}</div>` : ""}</td>
         <td class="mono">${s.port}${s.transport === "udp" ? "/udp" : ""}</td><td>${esc(chanLabel(s.channel))}</td>
-        <td><span class="st"><i class="dot" style="background:${STATE_COLOR[s.kex_state] || "var(--unver)"}"></i>${esc(stateLabel(s.kex_state))}</span></td>
+        <td><span class="st"><i class="dot" style="background:${STATE_COLOR[s.kex_state] || "var(--unver)"}"></i>${esc(stateLabel(s.kex_state))}</span>${s.ppk ? ` <span class="tag" style="border-color:var(--hybrid)">${t("tag.ppk")}</span>` : ""}</td>
         <td class="mono" style="font-size:12px">${esc(s.kex_group || "–")}</td><td>${esc(tlsSummary(s))}</td><td>${esc(keySummary(s))}</td><td>${cnsaBadge(s.cnsa)}</td><td>${esc(s.vendor_detected || "")}</td></tr>`).join("");
   }
   drawTable();
@@ -393,6 +393,7 @@ function detailHtml(s) {
   if (s.mac_s2c) h += kv("MAC", `<span class="mono">${esc(s.mac_s2c.join(", "))}</span>`);
   if (s.chosen) h += kv(t("d.ike"), esc(Object.entries(s.chosen).filter(([k, v]) => v && k !== "dh_id").map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" · ")));
   if (s.chosen) h += kv(t("d.frag"), `${s.intermediate ? t("yes") : t("no")} / ${s.fragmentation ? t("yes") : t("no")}`);
+  if (s.ppk) h += kv(t("d.ppk"), t("d.ppk.v"));
   if (s.weak_accepted) h += kv(t("d.weakacc"), esc(`${s.weak_accepted.encr} / ${s.weak_accepted.dh}`));
   if (s.cnsa) h += kv(t("d.cnsa"), (s.cnsa.complete ? "" : `<span class="hint">${t("cnsa.partial")}</span>`) +
     (s.cnsa.deviations.length ? s.cnsa.deviations.map(d => `<div${d.level === 0 ? ' class="err"' : ""}>${esc(d.text)}</div>`).join("") : t("d.cnsa.ok")));

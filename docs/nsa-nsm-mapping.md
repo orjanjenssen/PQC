@@ -61,5 +61,5 @@ Les originalen før dokumentet brukes i vedtak.
 - **IKEv2/IPsec:** IOS XE 26.1+ `pqc mlkem768|mlkem1024 [optional]`. For CNSA 2.0: `mlkem1024`
   sammen med `group 20` (P-384). Verifiseres med testplanen (#2, #3).
 - **PPK (RFC 8784)** på eldre IOS XE gir kvantesikker beskyttelse mot «høst nå» før ML-KEM er
-  tilgjengelig. Proben må lære å se det (#4).
+  tilgjengelig. Proben sender `USE_PPK` og viser PPK som eget merke; det senker «høst nå»-dimensjonen, men teller ikke som hybrid (#4).
 - **Svake grupper:** fjern `group 1 2 5 22 23 24` fra `crypto ikev2 proposal` (#5).

@@ -34,7 +34,7 @@ from app.scanner import ike
 DOMAIN = "demo.test"  # RFC 2606: reservert, kolliderer aldri med ekte navn
 HOSTS = {
     "vpn-hub01": "127.0.10.11",   # VPN-hub med ML-KEM i IKEv2 + hybrid TLS og SSH
-    "rtr-branch02": "127.0.10.12",  # avdelingsruter: klassisk IKEv2, godtar gruppe 24, SSH med SHA-1/CBC
+    "rtr-branch02": "127.0.10.12",  # avdelingsruter: klassisk IKEv2 med PPK, godtar gruppe 24, SSH med SHA-1/CBC
     "fw-edge01": "127.0.10.13",   # brannmur: admin-GUI med TLS 1.0, selvsignert 10 år
     "sw-core01": "127.0.10.14",   # kjernesvitsj: klassisk SSH, web-admin uten TLS 1.3
     "portal": "127.0.10.15",      # webportal: hybrid PQ (ekte OpenSSL 3.5)
@@ -258,8 +258,9 @@ def _message(payloads, spi_i, spi_r=None):
     return spi_i + spi_r + struct.pack(">BBBBII", payloads[0][0], 0x20, 34, 0x20, 0, 28 + len(out)) + out
 
 
-def ike_responder(ip, main_sa, main_group, weak=None, notifies=()):
-    """main_sa: valgt forslag for moderne forespørsler. weak: (sa, gruppe) som godtas i svak-proben, ellers avvises."""
+def ike_responder(ip, main_sa, main_group, weak=None, notifies=(), ppk=False):
+    """main_sa: valgt forslag for moderne forespørsler. weak: (sa, gruppe) som godtas i svak-proben, ellers avvises.
+    ppk: svar USE_PPK (RFC 8784) når initiator ber om det – som en ruter med «ppk manual» i keyringen."""
     s = _listen(ip, 500, socket.SOCK_DGRAM)
 
     def loop():
@@ -284,6 +285,8 @@ def ike_responder(ip, main_sa, main_group, weak=None, notifies=()):
             else:
                 pl = [(SA, _proposal(main_sa)), (KE, struct.pack(">HH", main_group, 0) + ike.ke_data(main_group)),
                       (NONCE, os.urandom(32))] + [(NOTIFY, _notify(n)) for n in notifies]
+                if ppk and ike.N_USE_PPK in req["notifies"]:
+                    pl.append((NOTIFY, _notify(ike.N_USE_PPK)))
                 r = _message(pl, spi)
             s.sendto(r, addr)
     threading.Thread(target=loop, daemon=True).start()
@@ -302,11 +305,11 @@ def start():
     serve(H["vpn-hub01"], 22, ssh_kexinit(b"SSH-2.0-Cisco-1.25\r\n",
                                           ["mlkem768nistp256-sha256", "mlkem768x25519-sha256", "ecdh-sha2-nistp384",
                                            "ecdh-sha2-nistp256"]))  # som Ciscos eksempel: hybrid først, klassisk reserve
-    # Avdelingsruter: klassisk IKEv2, godtar også RFC 5114-gruppe 24 (#5); SSH med SHA-1 og CBC
+    # Avdelingsruter: klassisk IKEv2 med PPK (RFC 8784, #4), godtar også RFC 5114-gruppe 24 (#5); SSH med SHA-1 og CBC
     ike_responder(H["rtr-branch02"], [(ike.ENCR, ike.ENCR_AES_CBC, 256), (ike.PRF, ike.PRF_SHA256),
                                       (ike.INTEG, ike.INTEG_SHA256_128), (ike.DH, 14)], 14,
                   weak=([(ike.ENCR, ike.ENCR_AES_CBC, 128), (ike.PRF, ike.PRF_SHA256),
-                         (ike.INTEG, ike.INTEG_SHA256_128), (ike.DH, 24)], 24))
+                         (ike.INTEG, ike.INTEG_SHA256_128), (ike.DH, 24)], 24), ppk=True)
     serve(H["rtr-branch02"], 22, ssh_paramiko("SSH-2.0-Cisco-1.25",
                                               ["diffie-hellman-group14-sha1", "diffie-hellman-group14-sha256"],
                                               ["aes128-cbc", "aes256-ctr", "3des-cbc"], ["hmac-sha1", "hmac-sha2-256"],

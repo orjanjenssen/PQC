@@ -247,7 +247,10 @@
     "cnsa.partial": "delvis vurdert",
     "cnsa.hint": "{e} tjenester vurdert, {p} delvis (bare forhandlede algoritmer er sett – slå på TLS-gruppekartlegging for full TLS-vurdering). Grunnlag: CNSA 2.0, RFC 9151 (TLS), RFC 9212 (SSH).",
     "d.cnsa": "CNSA-avvik",
-    "d.cnsa.ok": "ingen avvik funnet"
+    "d.cnsa.ok": "ingen avvik funnet",
+    "d.ppk": "PPK (RFC 8784)",
+    "d.ppk.v": "støttet – kvantesikker mot «høst nå» (forutsatt sterk, hemmelig PPK)",
+    "tag.ppk": "PPK"
   },
   "report": {
     "dim": {
@@ -514,6 +517,11 @@
       "title": "Ikke CNSA 1.0-godkjent kurve, nøkkel eller algoritme",
       "detail": "Tjenestene bruker eller godtar algoritmer utenfor CNSA 1.0 (f.eks. P-256, X25519, RSA under 3072 bit, AES-128 eller SHA-256-signatur). Dette er et samsvarsmerke for virksomheter som følger NSAs CNSA-krav, ikke en sårbarhet, og det påvirker ikke scoren.",
       "fix": "Der CNSA gjelder: begrens til P-384/ML-KEM-1024, ECDSA P-384 eller RSA ≥ 3072 (på sikt ML-DSA-87), AES-256 og SHA-384/512. Se avvikslisten per tjeneste i detaljraden."
+    },
+    "ike_ppk": {
+      "title": "IKEv2 med post-kvante forhåndsdelt nøkkel (PPK)",
+      "detail": "Responderen svarte USE_PPK (RFC 8784). PPK blandes inn i nøkkelmaterialet, så trafikken er beskyttet mot «høst nå, dekrypter senere» selv om DH-gruppen er klassisk. Proben kan ikke se om PPK er påkrevd eller valgfri; er den valgfri, kan peerer uten PPK fortsatt koble til klassisk.",
+      "fix": "Bruk «required» for alle peerer som støtter PPK, sørg for minst 256 bit tilfeldig PPK per peer, og planlegg overgang til ML-KEM (RFC 9370) der plattformen støtter det."
     }
   },
   "itsm": {

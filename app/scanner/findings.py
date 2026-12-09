@@ -117,6 +117,10 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
     "expiring": ("info", "low", 30, []),
     "unverifiable": ("info", "low", 90, []),
     "hybrid_ok": ("good", "low", 365, []),
+    "ike_ppk": ("good", "low", 365, [
+        ("Cisco IOS XE (IKEv2 PPK)", "crypto ikev2 keyring KR\n peer HUB\n  address 192.0.2.10\n  pre-shared-key <psk>\n  ppk manual id PPK1 key <ppk> required\n! «required» stenger ute peerer uten PPK. Verifiser: show crypto ikev2 sa detailed (se etter PPK / «Quantum-safe» i SA-detaljene)"),
+        ("strongSwan (swanctl.conf)", "connections.hub {\n  ppk_id = PPK1\n  ppk_required = yes\n}\nsecrets.ppk1 { secret = <ppk>  id = PPK1 }"),
+    ]),
 }
 
 

@@ -247,7 +247,10 @@
     "cnsa.partial": "partially assessed",
     "cnsa.hint": "{e} services assessed, {p} partially (only negotiated algorithms were seen – enable TLS group mapping for a full TLS assessment). Basis: CNSA 2.0, RFC 9151 (TLS), RFC 9212 (SSH).",
     "d.cnsa": "CNSA deviations",
-    "d.cnsa.ok": "no deviations found"
+    "d.cnsa.ok": "no deviations found",
+    "d.ppk": "PPK (RFC 8784)",
+    "d.ppk.v": "supported – quantum-safe against harvest now (assuming a strong, secret PPK)",
+    "tag.ppk": "PPK"
   },
   "report": {
     "dim": {
@@ -514,6 +517,11 @@
       "title": "Curve, key or algorithm not approved in CNSA 1.0",
       "detail": "These services use or accept algorithms outside CNSA 1.0 (e.g. P-256, X25519, RSA below 3072 bits, AES-128 or SHA-256 signatures). This is a compliance marker for organizations that follow NSA's CNSA requirements, not a vulnerability, and it does not affect the score.",
       "fix": "Where CNSA applies: restrict to P-384/ML-KEM-1024, ECDSA P-384 or RSA ≥ 3072 (eventually ML-DSA-87), AES-256 and SHA-384/512. See the per-service deviation list in the detail row."
+    },
+    "ike_ppk": {
+      "title": "IKEv2 with a post-quantum preshared key (PPK)",
+      "detail": "The responder answered USE_PPK (RFC 8784). The PPK is mixed into the key material, so the traffic is protected against harvest now, decrypt later even though the DH group is classical. The probe cannot see whether the PPK is required or optional; if optional, peers without a PPK can still connect classically.",
+      "fix": "Use «required» for all peers that support PPK, use at least 256 random bits of PPK per peer, and plan the move to ML-KEM (RFC 9370) where the platform supports it."
     }
   },
   "itsm": {

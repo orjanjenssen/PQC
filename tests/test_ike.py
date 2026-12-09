@@ -229,3 +229,67 @@ def _encrs(data):
                 t_off += tlen
         nxt, off = data[off], off + plen
     return [(tid,) for (tid,) in out]
+
+
+# ------------------------------------------------------------ PPK (RFC 8784, issue #4)
+def _ppk_responder(*, ppk: bool):
+    """Responder som svarer USE_PPK bare når initiator sendte den (og PPK er satt opp)."""
+    sa = [(ike.ENCR, ike.ENCR_AES_GCM16, 256), (ike.PRF, ike.PRF_SHA256), (ike.DH, 19)]
+
+    def handler(data, st):
+        spi_i = data[:8]
+        req = ike.parse_response(data)
+        st.setdefault("parsed", []).append(req)
+        if req["chosen"].get(ike.DH, (0,))[0] in ike.WEAK_GROUPS:
+            return message([(NOTIFY, notify(ike.N_NO_PROPOSAL))], spi_i=spi_i, spi_r=b"\0" * 8)
+        pl = [(SA, proposal(1, sa)), (KE, ke(19)), (NONCE, os.urandom(32))]
+        if ppk and ike.N_USE_PPK in req["notifies"]:
+            pl.append((NOTIFY, notify(ike.N_USE_PPK)))
+        return message(pl, spi_i=spi_i)
+    return handler
+
+
+class TestPpk:
+    def test_use_ppk_sent_and_detected(self):
+        with UDPStub(_ppk_responder(ppk=True)) as s:
+            r = ike.scan_ike("127.0.0.1", s.port, timeout=1)
+        assert ike.N_USE_PPK in s.state["parsed"][0]["notifies"]
+        assert r["ppk"] is True and "USE_PPK" in r["notifies"]
+        assert r["kex_state"] == "classical"  # PPK er ikke hybrid KEM – egen markør
+
+    def test_no_ppk(self):
+        with UDPStub(_ppk_responder(ppk=False)) as s:
+            r = ike.scan_ike("127.0.0.1", s.port, timeout=1)
+        assert r["ppk"] is False
+
+    def test_use_ppk_does_not_change_proposals(self):
+        a = ike.parse_response(ike.build_sa_init(os.urandom(8), ike._proposals([19], True), 19, None, ()))
+        b = ike.parse_response(ike.build_sa_init(os.urandom(8), ike._proposals([19], True), 19, None,
+                                                 (ike.N_USE_PPK,)))
+        assert a["chosen"] == b["chosen"] and b["notifies"] == [ike.N_USE_PPK]
+
+    def test_weak_probe_does_not_send_use_ppk(self):
+        with UDPStub(_ppk_responder(ppk=True)) as s:
+            ike.scan_ike("127.0.0.1", s.port, timeout=1)
+        weak = [q for q in s.state["parsed"] if q["chosen"].get(ike.DH, (0,))[0] in ike.WEAK_GROUPS]
+        assert weak and all(ike.N_USE_PPK not in q["notifies"] for q in weak)
+
+
+def test_ppk_lowers_hndl_and_adds_good_finding():
+    from datetime import date
+
+    from app.scanner import scoring
+    base = {"id": "S001", "host": "vpn", "ip": "10.0.0.1", "port": 500, "probe": "ike", "channel": "vpn",
+            "transport": "udp", "kex_state": "classical", "kex_group": "ECP-256 (gr.19)", "intermediate": False,
+            "chosen": {"encr": "AES-GCM-16-256", "prf": "PRF-HMAC-SHA2-256", "integ": None,
+                       "dh": "ECP-256 (gr.19)", "addke": None, "dh_id": 19}}
+    a0 = scoring.analyze({"services": [dict(base, ppk=False)]}, date(2026, 12, 9))
+    a1 = scoring.analyze({"services": [dict(base, ppk=True)]}, date(2026, 12, 9))
+    d0 = {d["key"]: d["score"] for d in a0["dimensions"]}
+    d1 = {d["key"]: d["score"] for d in a1["dimensions"]}
+    assert d0["hndl"] == 100 and d1["hndl"] == scoring.PPK_RISK
+    assert a1["score"] < a0["score"]
+    assert "ike_ppk" in {f["key"] for f in a1["findings"]}
+    assert "ike_ppk" not in {f["key"] for f in a0["findings"]}
+    assert any(k.endswith("+ PPK") for k, _ in a1["inventory"]["ike"])
+    assert a1["kex_counts"]["classical"] == 1  # telles fortsatt ikke som hybrid

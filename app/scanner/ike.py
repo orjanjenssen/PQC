@@ -37,7 +37,8 @@ INTEG_NAMES = {2: "HMAC-SHA1-96", 12: "HMAC-SHA2-256-128", 13: "HMAC-SHA2-384-19
 
 N_INVALID_KE, N_NO_PROPOSAL, N_COOKIE = 17, 14, 16390
 N_FRAG_SUPPORTED, N_INTERMEDIATE, N_INVALID_SYNTAX = 16430, 16438, 7
-NOTIFY_NAMES = {14: "NO_PROPOSAL_CHOSEN", 17: "INVALID_KE_PAYLOAD", 7: "INVALID_SYNTAX",
+N_USE_PPK = 16435  # RFC 8784: Post-quantum Preshared Key (statusnotify, ukjente ignoreres av respondere)
+NOTIFY_NAMES = {16435: "USE_PPK", 14: "NO_PROPOSAL_CHOSEN", 17: "INVALID_KE_PAYLOAD", 7: "INVALID_SYNTAX",
                 9: "INVALID_MESSAGE_ID", 4: "INVALID_IKE_SPI", 24: "AUTHENTICATION_FAILED"}
 
 MODP_LEN = {1: 96, 2: 128, 5: 192, 14: 256, 15: 384, 16: 512}
@@ -221,7 +222,7 @@ def _describe(chosen: dict) -> dict:
 def scan_ike(host: str, port: int = 500, timeout: float = 3.0) -> dict:
     r = {"protocol": "ike", "errors": []}
     groups = [19, 20, 21, 31, 14]
-    notifies = (N_FRAG_SUPPORTED, N_INTERMEDIATE)
+    notifies = (N_FRAG_SUPPORTED, N_INTERMEDIATE, N_USE_PPK)
     try:
         resp = _run(host, port, _proposals(groups, True), groups, timeout, notifies)
     except Exception as e:  # noqa: BLE001
@@ -234,6 +235,9 @@ def scan_ike(host: str, port: int = 500, timeout: float = 3.0) -> dict:
     r["notifies"] = [NOTIFY_NAMES.get(n, str(n)) for n in resp["notifies"]]
     r["intermediate"] = N_INTERMEDIATE in resp["notifies"]
     r["fragmentation"] = N_FRAG_SUPPORTED in resp["notifies"]
+    # RFC 8784: responderen svarer USE_PPK bare når den støtter (og er satt opp med) PPK. Fravær beviser ikke
+    # at PPK mangler – profilen velges ofte først i IKE_AUTH ut fra identitet, som proben ikke sender.
+    r["ppk"] = N_USE_PPK in resp["notifies"]
     if resp["chosen"]:
         d = _describe(resp["chosen"])
         r["chosen"] = d
