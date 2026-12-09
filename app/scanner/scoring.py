@@ -6,6 +6,7 @@ from datetime import date, timedelta
 
 from .. import i18n
 from . import findings as FD
+from . import cnsa as CNSA
 from . import vendors
 
 WEIGHTS = {"hygiene": 0.21, "hndl": 0.40, "trust": 0.13, "agility": 0.13, "vendor": 0.13}
@@ -180,6 +181,11 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
         else:
             vendor = 50
 
+        # CNSA-samsvar: eget merke, påvirker ikke scoren (issue #7)
+        s["cnsa"] = CNSA.evaluate(s, lang)
+        if s["cnsa"] and not s["cnsa"]["1.0"]:
+            issues["cnsa_gap"].append(sid)
+
         per[sid] = {"hygiene": hygiene, "hndl": hndl, "trust": trust, "agility": agility, "vendor": vendor}
         s["scores"] = per[sid]
 
@@ -224,6 +230,7 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
         "kex_counts": {"hybrid": counts["hybrid"] + counts["pq"], "classical": counts["classical"],
                        "draft": counts["draft"], "unverifiable": counts["unverifiable"]},
         "findings": findings,
+        "cnsa": CNSA.summary(services),
         "matrix": matrix(services),
         "inventory": inventory(services, dinfo, lang),
         "plan": plan(findings, today, lang),

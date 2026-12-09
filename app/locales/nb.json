@@ -238,7 +238,16 @@
     "d.none": "ingen bekreftet",
     "d.notpref": "Hybrid-rekkefølge",
     "d.notpref.v": "støttes, men serveren foretrekker klassisk",
-    "inv.accepted": "TLS-grupper som godtas (kartlagt)"
+    "inv.accepted": "TLS-grupper som godtas (kartlagt)",
+    "col.cnsa": "CNSA",
+    "cnsa.title": "CNSA-samsvar (eget merke, påvirker ikke score)",
+    "cnsa.2": "CNSA 2.0",
+    "cnsa.1": "Kun CNSA 1.0",
+    "cnsa.none": "Ikke CNSA",
+    "cnsa.partial": "delvis vurdert",
+    "cnsa.hint": "{e} tjenester vurdert, {p} delvis (bare forhandlede algoritmer er sett – slå på TLS-gruppekartlegging for full TLS-vurdering). Grunnlag: CNSA 2.0, RFC 9151 (TLS), RFC 9212 (SSH).",
+    "d.cnsa": "CNSA-avvik",
+    "d.cnsa.ok": "ingen avvik funnet"
   },
   "report": {
     "dim": {
@@ -349,7 +358,31 @@
         "area": "Autentisering i IKEv2 (sertifikat/PSK)",
         "how": "Proben ser bare nøkkelutvekslingen, ikke AUTH"
       }
-    ]
+    ],
+    "cnsa_dev": {
+      "old_tls": "utgått protokoll: {alg}",
+      "tls12": "{alg} godtas (CNSA 2.0 krever TLS 1.3)",
+      "group": "nøkkelutveksling: {alg}",
+      "dh_small": "for liten DH: {alg} (krav ≥ 3072)",
+      "dh_unknown": "DH-størrelse ukjent: {alg}",
+      "rsa_kx": "RSA-nøkkeltransport: {alg}",
+      "cipher": "chiffer (krav AES-256-GCM/SHA-384): {alg}",
+      "cert_key": "sertifikatnøkkel: {alg}",
+      "cert_hash": "sertifikatsignatur med {alg} (krav SHA-384/512)",
+      "ssh_kex": "SSH-nøkkelutveksling: {alg}",
+      "ssh_hostkey": "SSH-vertsnøkkel: {alg}",
+      "ssh_enc": "SSH-chiffer: {alg}",
+      "ssh_mac": "SSH-MAC: {alg}",
+      "ike_dh": "IKEv2-nøkkelutveksling: {alg}",
+      "ike_encr": "IKEv2-kryptering: {alg}",
+      "ike_prf": "IKEv2-PRF: {alg}",
+      "ike_integ": "IKEv2-integritet: {alg}",
+      "ike_weak": "IKEv2 godtok svakt forslag: {alg}"
+    },
+    "cnsa_level": {
+      "0": "Ikke CNSA – ",
+      "1": "Kun CNSA 1.0 – "
+    }
   },
   "findings": {
     "sslv3": {
@@ -476,6 +509,11 @@
       "title": "Hybrid PQ støttes, men er ikke foretrukket",
       "detail": "Serveren godtar en hybrid gruppe når den testes alene, men valgte en klassisk gruppe da klienten tilbød begge. Klienter med PQ-støtte får dermed ikke hybrid nøkkelutveksling.",
       "fix": "Sett den hybride gruppen først i serverens gruppeliste (serverpreferanse), og behold klassiske grupper som reserve."
+    },
+    "cnsa_gap": {
+      "title": "Ikke CNSA 1.0-godkjent kurve, nøkkel eller algoritme",
+      "detail": "Tjenestene bruker eller godtar algoritmer utenfor CNSA 1.0 (f.eks. P-256, X25519, RSA under 3072 bit, AES-128 eller SHA-256-signatur). Dette er et samsvarsmerke for virksomheter som følger NSAs CNSA-krav, ikke en sårbarhet, og det påvirker ikke scoren.",
+      "fix": "Der CNSA gjelder: begrens til P-384/ML-KEM-1024, ECDSA P-384 eller RSA ≥ 3072 (på sikt ML-DSA-87), AES-256 og SHA-384/512. Se avvikslisten per tjeneste i detaljraden."
     }
   },
   "itsm": {
@@ -511,7 +549,8 @@
       "tls1.3",
       "leverandør",
       "sertifikatnøkkel",
-      "utløper"
+      "utløper",
+      "cnsa"
     ]
   }
 }

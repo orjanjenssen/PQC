@@ -28,6 +28,20 @@ Merk: `X25519MLKEM768` (det Cloudflare, nettlesere og IOS XE `pqc mlkem768` bruk
 men **ikke** CNSA 2.0, som krever ML-KEM-1024. Verktøyet brukes også utenfor amerikanske NSS-systemer, så CNSA
 vises som et eget samsvarsmerke og påvirker ikke risikoscoren (#7).
 
+**Slik vurderer verktøyet CNSA** (`app/scanner/cnsa.py`, merke per tjeneste + sammendragskort + funn på info-nivå):
+
+- Nivå per algoritme: CNSA 2.0, kun CNSA 1.0 eller ikke CNSA. Tjenesten får laveste nivå blant algoritmene den bruker eller godtar.
+- TLS: alle godtatte grupper når gruppekartlegging (#8) er på, ellers bare forhandlet gruppe (merket «delvis vurdert», `*`).
+  CNSA 2.0: `MLKEM1024` eller `SecP384r1MLKEM1024` (hybrid der begge deler er godkjent – vår tolkning, sjekk mot egne krav),
+  ML-DSA-87-sertifikat og bare TLS 1.3 (CNSA 2.0-profilen for TLS). CNSA 1.0 (RFC 9151): P-384/P-521, ffdhe3072/4096,
+  DHE ≥ 3072, RSA-nøkkeltransport ≥ 3072, ECDSA P-384/P-521 eller RSA ≥ 3072, signatur med SHA-384/512,
+  AES-256-GCM med SHA-384. P-521 er tatt med fordi advisoryens vedlegg nevner P-384/P-521.
+- SSH (RFC 9212): alle *tilbudte* algoritmer må være godkjent: `mlkem1024nistp384-sha384` (2.0), `ecdh-sha2-nistp384/521`,
+  DH-gruppe 15/16/18 med SHA-512, `ecdsa-sha2-nistp384/521`, `rsa-sha2-512` ≥ 3072 bit, `aes256-gcm`/`aes256-ctr`, `hmac-sha2-512`.
+- IKEv2: valgt forslag (gr. 20/21/15/16, AES-256, PRF SHA-384/512; ML-KEM-1024 som ADDKE gir 2.0) og om svakt forslag godtas.
+  Autentisering (IKE_AUTH) sees ikke, så IKEv2 er alltid «delvis vurdert».
+- Det verktøyet ikke ser (klientsiden, firmware-signering med LMS/XMSS, andre chiffer enn de forhandlede) må vurderes separat.
+
 ## NSM
 
 - NSM har fremskyndet anbefalingen: alle virksomheter bør **straks** starte arbeidet med å erstatte

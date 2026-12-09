@@ -176,6 +176,12 @@ PQ_SSH_TARGET=<host>:22 .venv/bin/pytest -m network -s   # + OpenSSH 10 (mlkem76
 Nettverkstestene skriver ut sertifikatutsteder. Står det en intern proxy-CA der,
 svarte en TLS-inspiserende proxy, ikke målet.
 
+### CNSA-samsvar
+
+Hver tjeneste får et eget **CNSA-merke** (2.0 / 1.0 / ikke CNSA, `*` = delvis vurdert) med avviksliste i detaljraden,
+et sammendragskort i rapporten, en kolonne i tjeneste-CSV-en og et funn på info-nivå. Merket påvirker **ikke** scoren –
+det er for virksomheter som følger NSAs CNSA-krav. Regler og forbehold: [docs/nsa-nsm-mapping.md](docs/nsa-nsm-mapping.md).
+
 ### Score
 
 0–100, 100 = høyest risiko. Lav 0–24, Middels 25–49, Forhøyet 50–69, Høy 70–100.

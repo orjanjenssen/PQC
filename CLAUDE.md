@@ -23,6 +23,7 @@ app/
     ssh.py             Leser KEXINIT etter banner; vertsnøkler via paramiko (ingen innlogging)
     ike.py             IKEv2 IKE_SA_INIT med ADDKE1=ML-KEM (RFC 9370), COOKIE/INVALID_KE, svak-gruppe-probe
     dnscheck.py        Underdomene-ordliste, MX, DNSSEC-algoritmer, DKIM-nøkkelstørrelse
+    cnsa.py            CNSA 2.0/1.0-samsvar per tjeneste (eget merke, påvirker ikke score, issue #7)
     scoring.py         5 dimensjoner (vekter 21/40/13/13/13), matrise, inventar, 30/90/365-plan (nb/en)
     findings.py        Funn: tekster nb/en + konfigurasjonseksempler for flere plattformer
     vendors.py         Leverandørnøytral gjenkjenning (banner, Server-header, sertifikat)
@@ -85,7 +86,7 @@ Testet i utviklingsmiljø:
    Commit og push til standardgrenen.
 2. Kjør `docker build` og fiks eventuelle feil.
 3. Test mot en offentlig hybrid-server (f.eks. www.cloudflare.com:443) og OpenSSH 10 – forvent X25519MLKEM768 / mlkem768x25519-sha256.
-4. ~~pytest-tester for parserne~~ – gjort: `tests/` (215 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
+4. ~~pytest-tester for parserne~~ – gjort: `tests/` (232 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
 5. Verifiser IKEv2-proben mot en IOS XE 26.1-ruter med `pqc mlkem768 optional`, sammenlign med `show crypto ikev2 sa detailed`.
    Testplan: `docs/testplan-ikev2-cisco.md` (T01–T20, rutere og svitsjer).
 

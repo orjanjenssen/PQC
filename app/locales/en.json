@@ -238,7 +238,16 @@
     "d.none": "none confirmed",
     "d.notpref": "Hybrid order",
     "d.notpref.v": "supported, but the server prefers classical",
-    "inv.accepted": "TLS groups accepted (mapped)"
+    "inv.accepted": "TLS groups accepted (mapped)",
+    "col.cnsa": "CNSA",
+    "cnsa.title": "CNSA compliance (separate marker, does not affect the score)",
+    "cnsa.2": "CNSA 2.0",
+    "cnsa.1": "CNSA 1.0 only",
+    "cnsa.none": "Not CNSA",
+    "cnsa.partial": "partially assessed",
+    "cnsa.hint": "{e} services assessed, {p} partially (only negotiated algorithms were seen – enable TLS group mapping for a full TLS assessment). Basis: CNSA 2.0, RFC 9151 (TLS), RFC 9212 (SSH).",
+    "d.cnsa": "CNSA deviations",
+    "d.cnsa.ok": "no deviations found"
   },
   "report": {
     "dim": {
@@ -349,7 +358,31 @@
         "area": "IKEv2 authentication (certificate/PSK)",
         "how": "The probe sees the key exchange only, not AUTH"
       }
-    ]
+    ],
+    "cnsa_dev": {
+      "old_tls": "obsolete protocol: {alg}",
+      "tls12": "{alg} accepted (CNSA 2.0 requires TLS 1.3)",
+      "group": "key exchange: {alg}",
+      "dh_small": "DH too small: {alg} (requires ≥ 3072)",
+      "dh_unknown": "DH size unknown: {alg}",
+      "rsa_kx": "RSA key transport: {alg}",
+      "cipher": "cipher (requires AES-256-GCM/SHA-384): {alg}",
+      "cert_key": "certificate key: {alg}",
+      "cert_hash": "certificate signed with {alg} (requires SHA-384/512)",
+      "ssh_kex": "SSH key exchange: {alg}",
+      "ssh_hostkey": "SSH host key: {alg}",
+      "ssh_enc": "SSH cipher: {alg}",
+      "ssh_mac": "SSH MAC: {alg}",
+      "ike_dh": "IKEv2 key exchange: {alg}",
+      "ike_encr": "IKEv2 encryption: {alg}",
+      "ike_prf": "IKEv2 PRF: {alg}",
+      "ike_integ": "IKEv2 integrity: {alg}",
+      "ike_weak": "IKEv2 accepted a weak proposal: {alg}"
+    },
+    "cnsa_level": {
+      "0": "Not CNSA – ",
+      "1": "CNSA 1.0 only – "
+    }
   },
   "findings": {
     "sslv3": {
@@ -476,6 +509,11 @@
       "title": "Hybrid PQ is supported but not preferred",
       "detail": "The server accepts a hybrid group when it is offered alone, but chose a classical group when the client offered both. Clients with PQ support therefore do not get a hybrid key exchange.",
       "fix": "Put the hybrid group first in the server's group list (server preference) and keep classical groups as a fallback."
+    },
+    "cnsa_gap": {
+      "title": "Curve, key or algorithm not approved in CNSA 1.0",
+      "detail": "These services use or accept algorithms outside CNSA 1.0 (e.g. P-256, X25519, RSA below 3072 bits, AES-128 or SHA-256 signatures). This is a compliance marker for organizations that follow NSA's CNSA requirements, not a vulnerability, and it does not affect the score.",
+      "fix": "Where CNSA applies: restrict to P-384/ML-KEM-1024, ECDSA P-384 or RSA ≥ 3072 (eventually ML-DSA-87), AES-256 and SHA-384/512. See the per-service deviation list in the detail row."
     }
   },
   "itsm": {
@@ -511,7 +549,8 @@
       "tls1.3",
       "vendor",
       "certificate_key",
-      "expires"
+      "expires",
+      "cnsa"
     ]
   }
 }

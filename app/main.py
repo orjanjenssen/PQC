@@ -195,6 +195,12 @@ def export_json(sid: str, lang: str | None = None):
 
 
 
+def _cnsa_cell(c: dict | None) -> str:
+    if not c:
+        return ""
+    return ("2.0" if c["2.0"] else "1.0" if c["1.0"] else "–") + ("" if c["complete"] else "*")
+
+
 @app.get("/api/scans/{sid}/services.csv")
 def export_csv(sid: str, lang: str | None = None):
     lg = _lang(lang)
@@ -205,7 +211,7 @@ def export_csv(sid: str, lang: str | None = None):
         rows.append([s["id"], s["host"], s["ip"], s["port"], s["channel"], s.get("kex_state"),
                      s.get("kex_group") or "", s.get("versions", {}).get("TLS 1.3", ""),
                      s.get("vendor_detected") or "", leaf.get("key", {}).get("label", ""),
-                     (leaf.get("not_after") or "")[:10]])
+                     (leaf.get("not_after") or "")[:10], _cnsa_cell(s.get("cnsa"))])
     return Response(itsm.write_csv(i18n.section(lg, "csv")["services"], rows, delimiter=";"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="pqsjekk-{sid}.csv"'})
 

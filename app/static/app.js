@@ -261,6 +261,7 @@ function renderReport(d) {
         <div class="kpi"><div class="v">${A.findings.filter(f => f.kind === "vuln").length}</div><div class="l">${t("kpi.vuln")}</div></div>
         <div class="kpi"><div class="v">${A.findings.filter(f => f.kind === "transition").length}</div><div class="l">${t("kpi.trans")}</div></div>
         <div class="kpi"><div class="v">${S.filter(s => s.vendor_detected).length}</div><div class="l">${t("kpi.vendor")}</div></div></div>
+      ${cnsaCard(A.cnsa)}
     </section>
 
     <section class="rs" id="s2"><h2><small>02</small>${sections[1]}</h2>
@@ -299,8 +300,8 @@ function renderReport(d) {
 
   // tabell
   let filter = "alle", sortKey = "id", sortDir = 1;
-  const cols = [["id", "id"], ["host", "host"], ["port", "port"], ["channel", "channel"], ["kex_state", "state"], ["kex_group", "kex"], ["tls", "tls"], ["key", "key"], ["vendor_detected", "vendor"]].map(([k, l]) => [k, t("col." + l)]);
-  const val = (s, k) => k === "tls" ? tlsSummary(s) : k === "key" ? keySummary(s) : s[k] ?? "";
+  const cols = [["id", "id"], ["host", "host"], ["port", "port"], ["channel", "channel"], ["kex_state", "state"], ["kex_group", "kex"], ["tls", "tls"], ["key", "key"], ["cnsa", "cnsa"], ["vendor_detected", "vendor"]].map(([k, l]) => [k, t("col." + l)]);
+  const val = (s, k) => k === "tls" ? tlsSummary(s) : k === "key" ? keySummary(s) : k === "cnsa" ? cnsaLevel(s.cnsa) : s[k] ?? "";
   function drawTable() {
     const q = ($("#srch").value || "").toLowerCase();
     const rows = S.filter(s => (filter === "alle" || (filter === "hybrid" ? ["hybrid", "pq"].includes(s.kex_state) : s.kex_state === filter))
@@ -310,7 +311,7 @@ function renderReport(d) {
       rows.map(s => `<tr class="r" data-id="${esc(s.id)}"><td class="mono">${esc(s.id)}</td><td>${esc(s.host)}${s.host !== s.ip ? `<div class="hint mono">${esc(s.ip)}</div>` : ""}</td>
         <td class="mono">${s.port}${s.transport === "udp" ? "/udp" : ""}</td><td>${esc(chanLabel(s.channel))}</td>
         <td><span class="st"><i class="dot" style="background:${STATE_COLOR[s.kex_state] || "var(--unver)"}"></i>${esc(stateLabel(s.kex_state))}</span></td>
-        <td class="mono" style="font-size:12px">${esc(s.kex_group || "–")}</td><td>${esc(tlsSummary(s))}</td><td>${esc(keySummary(s))}</td><td>${esc(s.vendor_detected || "")}</td></tr>`).join("");
+        <td class="mono" style="font-size:12px">${esc(s.kex_group || "–")}</td><td>${esc(tlsSummary(s))}</td><td>${esc(keySummary(s))}</td><td>${cnsaBadge(s.cnsa)}</td><td>${esc(s.vendor_detected || "")}</td></tr>`).join("");
   }
   drawTable();
   $("#tbl").addEventListener("click", e => {
@@ -319,7 +320,7 @@ function renderReport(d) {
     const tr = e.target.closest("tr.r"); if (!tr) return;
     if (tr.nextElementSibling?.classList.contains("det")) return tr.nextElementSibling.remove();
     const s = S.find(x => x.id === tr.dataset.id);
-    tr.insertAdjacentHTML("afterend", `<tr class="det"><td colspan="9">${detailHtml(s)}</td></tr>`);
+    tr.insertAdjacentHTML("afterend", `<tr class="det"><td colspan="${cols.length}">${detailHtml(s)}</td></tr>`);
   });
   $("#flt").addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; $$("#flt .chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); filter = c.dataset.f; drawTable(); });
   $("#srch").addEventListener("input", drawTable);
@@ -343,6 +344,23 @@ function renderReport(d) {
   $$("section.rs").forEach(s => obs.observe(s));
 }
 
+/* CNSA-samsvar (issue #7): 2 = CNSA 2.0, 1 = kun CNSA 1.0, 0 = ikke CNSA, "" = ikke vurdert */
+function cnsaLevel(c) { return c ? (c["2.0"] ? 2 : c["1.0"] ? 1 : 0) : ""; }
+function cnsaBadge(c) {
+  if (!c) return `<span class="hint">–</span>`;
+  const lv = cnsaLevel(c), col = ["var(--high)", "var(--medium)", "var(--low)"][lv];
+  const lab = [t("cnsa.none"), "1.0", "2.0"][lv] + (c.complete ? "" : "*");
+  const tip = (c.complete ? "" : t("cnsa.partial") + ": ") + c.deviations.map(d => d.text).join(" · ");
+  return `<span class="tag" style="border-color:${col};white-space:nowrap" title="${esc(tip)}">${esc(lab)}</span>`;
+}
+function cnsaCard(C) {
+  if (!C || !C.evaluated) return "";
+  const parts = [["cnsa2", "cnsa.2", "var(--low)"], ["cnsa1", "cnsa.1", "var(--medium)"], ["none", "cnsa.none", "var(--high)"]];
+  return `<div class="card" style="margin-top:14px"><b>${t("cnsa.title")}</b>
+    <div class="kexbar">${parts.map(([k, l, c]) => `<i title="${t(l)}: ${C[k]}" style="width:${C[k] / C.evaluated * 100}%;background:${c}"></i>`).join("")}</div>
+    <div class="legend">${parts.map(([k, l, c]) => `<span><i class="dot" style="background:${c}"></i>${t(l)} <b>${C[k]}</b></span>`).join("")}</div>
+    <div class="hint" style="margin-top:6px">${t("cnsa.hint", { e: C.evaluated, p: C.partial })}</div></div>`;
+}
 function enumOptions() {
   const n = CFG?.enum_max ?? 25, def = CFG?.enum_groups ?? "auto";
   const lab = { auto: t("adv.enum.auto", { n }), on: t("adv.enum.on"), off: t("adv.enum.off") };
@@ -376,6 +394,8 @@ function detailHtml(s) {
   if (s.chosen) h += kv(t("d.ike"), esc(Object.entries(s.chosen).filter(([k, v]) => v && k !== "dh_id").map(([k, v]) => `${k.toUpperCase()} ${v}`).join(" · ")));
   if (s.chosen) h += kv(t("d.frag"), `${s.intermediate ? t("yes") : t("no")} / ${s.fragmentation ? t("yes") : t("no")}`);
   if (s.weak_accepted) h += kv(t("d.weakacc"), esc(`${s.weak_accepted.encr} / ${s.weak_accepted.dh}`));
+  if (s.cnsa) h += kv(t("d.cnsa"), (s.cnsa.complete ? "" : `<span class="hint">${t("cnsa.partial")}</span>`) +
+    (s.cnsa.deviations.length ? s.cnsa.deviations.map(d => `<div${d.level === 0 ? ' class="err"' : ""}>${esc(d.text)}</div>`).join("") : t("d.cnsa.ok")));
   if (s.scores) h += kv(t("d.sub"), esc(Object.entries(s.scores).filter(([, v]) => v != null).map(([k, v]) => `${k} ${v}`).join(" · ")));
   h += `</div>`;
   if (s.chain?.length) h += `<div style="margin-top:8px"><b style="color:var(--tx)">${t("d.chain")}</b>${s.chain.map((c, i) =>

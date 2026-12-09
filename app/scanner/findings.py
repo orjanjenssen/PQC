@@ -108,6 +108,12 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
         ("nginx + OpenSSL 3.5", NGINX_GROUPS),
         ("Apache httpd + OpenSSL 3.5", APACHE_GROUPS),
     ]),
+    "cnsa_gap": ("info", "low", 365, [
+        ("nginx + OpenSSL 3.5", "ssl_protocols TLSv1.3;\nssl_ecdh_curve SecP384r1MLKEM1024:secp384r1;\nssl_conf_command Ciphersuites TLS_AES_256_GCM_SHA384;\n# Sertifikat: ECDSA P-384 (CNSA 1.0) / ML-DSA-87 (CNSA 2.0), signert med SHA-384"),
+        ("Cisco IOS XE (SSH)", "ip ssh server algorithm kex mlkem1024nistp384-sha384 ecdh-sha2-nistp384\nip ssh server algorithm hostkey ecdsa-sha2-nistp384\nip ssh server algorithm encryption aes256-gcm aes256-ctr\nip ssh server algorithm mac hmac-sha2-512"),
+        ("Cisco IOS XE (IKEv2)", "crypto ikev2 proposal CNSA\n encryption aes-gcm-256\n prf sha384\n group 20\n! CNSA 2.0: legg til ML-KEM-1024 som tilleggsnøkkelutveksling der plattformen støtter det"),
+        ("OpenSSH", "KexAlgorithms mlkem1024nistp384-sha384,ecdh-sha2-nistp384\nHostKeyAlgorithms ecdsa-sha2-nistp384\nCiphers aes256-gcm@openssh.com,aes256-ctr\nMACs hmac-sha2-512-etm@openssh.com,hmac-sha2-512"),
+    ]),
     "expiring": ("info", "low", 30, []),
     "unverifiable": ("info", "low", 90, []),
     "hybrid_ok": ("good", "low", 365, []),

@@ -242,6 +242,14 @@ def _parse_ske_group(body: bytes, cipher: int) -> int | None:
     return None
 
 
+def _parse_ske_dh_bits(body: bytes) -> int | None:
+    # DHE: dh_p<1..2^16-1> først i ServerKeyExchange
+    if len(body) < 3:
+        return None
+    p = body[2:2 + u16(body, 0)]
+    return int.from_bytes(p, "big").bit_length() if p else None
+
+
 def tls12_kex_label(info: dict) -> str:
     """Navn på nøkkelutvekslingen i et TLS <= 1.2-håndtrykk."""
     g = info.get("group")
@@ -310,7 +318,10 @@ def probe_version(host, port, sni, version, timeout=6.0, starttls=None) -> dict 
         if t == 11 and version <= 0x0303:
             sh["certs"] = _parse_tls12_cert_msg(b)
         if t == 12:
-            sh["group"] = _parse_ske_group(b, sh["cipher"])
+            if CIPHER_NAMES.get(sh["cipher"], "").startswith("DHE-"):
+                sh["dh_bits"] = _parse_ske_dh_bits(b)
+            else:
+                sh["group"] = _parse_ske_group(b, sh["cipher"])
     return sh
 
 
@@ -327,7 +338,10 @@ def _key_info(pub) -> dict:
         return {"type": "Ed448", "bits": 456, "label": "Ed448"}
     if isinstance(pub, dsa.DSAPublicKey):
         return {"type": "DSA", "bits": pub.key_size, "label": f"DSA-{pub.key_size}"}
-    return {"type": "ukjent", "bits": 0, "label": type(pub).__name__}
+    n = type(pub).__name__  # cryptography >= 47 kjenner ML-DSA (MLDSA44/65/87PublicKey)
+    if n.startswith("MLDSA") and n[5:7].isdigit():
+        return {"type": "ML-DSA", "bits": 0, "label": f"ML-DSA-{n[5:7]}"}
+    return {"type": "ukjent", "bits": 0, "label": n}
 
 
 def describe_cert(der: bytes) -> dict:
@@ -337,7 +351,11 @@ def describe_cert(der: bytes) -> dict:
     except Exception:  # f.eks. ML-DSA som cryptography ikke kjenner
         oid = c.public_key_algorithm_oid.dotted_string if hasattr(c, "public_key_algorithm_oid") else "?"
         key = {"type": "PQ/ukjent", "bits": 0, "label": f"OID {oid}"}
-        if oid.startswith("2.16.840.1.101.3.4.3.1"):
+        mldsa = {"2.16.840.1.101.3.4.3.17": "ML-DSA-44", "2.16.840.1.101.3.4.3.18": "ML-DSA-65",
+                 "2.16.840.1.101.3.4.3.19": "ML-DSA-87"}
+        if oid in mldsa:
+            key = {"type": "ML-DSA", "bits": 0, "label": mldsa[oid]}
+        elif oid.startswith("2.16.840.1.101.3.4.3.1"):
             key = {"type": "ML-DSA", "bits": 0, "label": "ML-DSA"}
 
     def cn(name):
@@ -544,6 +562,8 @@ def scan_tls(host, port, sni=None, timeout=6.0, starttls=None, enum_groups=False
         r["kex_state"] = "classical"
         r["kex_group"] = tls12_kex_label(tls12_info)
         r["tls12_cipher"] = CIPHER_NAMES.get(tls12_info["cipher"], hex(tls12_info["cipher"]))
+    if tls12_info and tls12_info.get("dh_bits"):
+        r["dh_bits"] = tls12_info["dh_bits"]
     if "kex_state" not in r and "hybrid_probe" in r:
         # Serveren svarte (TLS <= 1.2), men versjonsprobene ga ingen gruppe
         r["kex_state"] = "classical"
