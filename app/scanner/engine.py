@@ -59,8 +59,13 @@ WORKERS = int(os.environ.get("SCAN_WORKERS", "24"))
 TIMEOUT = float(os.environ.get("SCAN_TIMEOUT", "6"))
 
 
+# Standard når SCAN_ALLOW mangler: private nett (RFC 1918 + IPv6 ULA). Loopback er bevisst IKKE med (issue #24);
+# det må tillates eksplisitt (f.eks. i demoen) siden det når tjenester som bare lytter lokalt, inkludert appen selv.
+DEFAULT_ALLOW = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
+
+
 def allowlist():
-    raw = os.environ.get("SCAN_ALLOW", "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128,fc00::/7")
+    raw = os.environ.get("SCAN_ALLOW", DEFAULT_ALLOW)
     return [ipaddress.ip_network(x.strip(), strict=False) for x in raw.split(",") if x.strip()]
 
 

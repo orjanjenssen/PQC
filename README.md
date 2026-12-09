@@ -168,7 +168,7 @@ svarte en TLS-inspiserende proxy, ikke målet.
 ### Sikkerhet
 
 - **Skannepolicy** (`.env`):
-  - `SCAN_ALLOW`: nett som alltid kan skannes (standard RFC 1918).
+  - `SCAN_ALLOW`: nett som alltid kan skannes (standard RFC 1918 og IPv6 ULA `fc00::/7`). Loopback er ikke med som standard og må tillates eksplisitt.
   - `SCAN_ALLOW_DOMAINS`: offentlige domener (med underdomener) som kan skannes, f.eks. egne nettsider.
   - `SCAN_MODE=private` (standard) eller `public`. Offentlig modus tillater alle offentlige adresser og krever innlogging.
   - Loopback, link-local og sky-metadata (169.254.169.254), CGNAT, multicast og private nett avvises alltid hvis de ikke står i `SCAN_ALLOW`. Navn løses én gang, og probene går mot IP-en (vern mot DNS-rebinding).

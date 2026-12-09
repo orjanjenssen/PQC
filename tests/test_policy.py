@@ -94,3 +94,18 @@ def test_config_exposes_policy(monkeypatch, tmp_path):
                 SCAN_ALLOW_DOMAINS="example.com", SCAN_ALLOW="10.0.0.0/8")
     j = c.get("/api/config").json()
     assert j["mode"] == "private" and j["allow_domains"] == ["example.com"] and j["allow"] == ["10.0.0.0/8"]
+
+
+def test_default_allowlist_excludes_loopback(monkeypatch):
+    """Issue #24: uten SCAN_ALLOW skal loopback ikke kunne skannes."""
+    monkeypatch.delenv("SCAN_ALLOW", raising=False)
+    nets = engine.allowlist()
+    for ip in ("127.0.0.1", "127.0.10.11", "::1"):
+        assert not any(__import__("ipaddress").ip_address(ip) in n for n in nets), ip
+        assert not engine.check_target("h", ip, nets, [], "private")[0]
+        assert not engine.check_target("h", ip, nets, [], "public")[0]
+    assert engine.check_target("h", "10.1.2.3", nets, [], "private")[0]
+    assert engine.check_target("h", "fd12::1", nets, [], "private")[0]
+    # eksplisitt tillatt (demo) virker fortsatt
+    monkeypatch.setenv("SCAN_ALLOW", "127.0.10.0/24")
+    assert engine.check_target("h", "127.0.10.11", engine.allowlist(), [], "private")[0]
