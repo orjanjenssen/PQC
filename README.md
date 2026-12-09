@@ -110,6 +110,18 @@ API: `/api/docs` (OpenAPI). `POST /api/scans`, `GET /api/scans/{id}?lang=nb|en`,
 `/api/scans/{id}/services.csv?lang=`, `/api/scans/{id}/ticket?system=…&format=text|csv&lang=…`,
 `/api/itsm`, `/export.json`. `/footprints.txt` er beholdt som alias for `ticket?system=footprints`.
 
+### Bygg bak TLS-inspiserende proxy
+
+Feiler `docker compose up --build` med `CERTIFICATE_VERIFY_FAILED` under `pip install`, inspiserer en proxy
+TLS-trafikken. Gi bygget proxyens CA. Verifiseringen skrus aldri av, og CA-fila havner ikke i imaget
+(BuildKit-secret):
+
+```bash
+cd /opt/pqc && sudo BUILD_CA_FILE=/etc/ssl/certs/<proxy-ca>.pem docker compose up -d --build
+```
+
+Uten `BUILD_CA_FILE` bygges imaget som vanlig.
+
 ### Demo (simulert nettverk)
 
 For visning og opplæring uten å skanne ekte utstyr. Kjører i en egen container ved siden av produksjon:

@@ -10,6 +10,7 @@ services:
     build:
       context: .
       dockerfile: demo/Dockerfile
+      secrets: [ca]
     image: pqsjekk-demo:latest
     container_name: pqsjekk-demo
     restart: unless-stopped
@@ -45,3 +46,7 @@ services:
       - pqdemo:/data
 volumes:
   pqdemo:
+secrets:
+  ca:
+    # Valgfri CA for pip bak TLS-inspiserende proxy (BUILD_CA_FILE=/sti/ca.pem). Standard: tom.
+    file: ${BUILD_CA_FILE:-/dev/null}

@@ -61,7 +61,8 @@ Testet i utviklingsmiljø:
 - `docker build` (python:3.13-slim, Docker 29.9 / Compose v5.7): bygger uten endringer i Dockerfile.
   Container kjører som uid 10001 (pq), HEALTHCHECK = healthy, /healthz uten auth, /api/* gir 401 uten auth.
   `docker compose config` validerer. NB: bak TLS-inspiserende proxy feiler `pip install` med
-  CERTIFICATE_VERIFY_FAILED – da må proxyens CA gis til pip (f.eks. build-secret + PIP_CERT), ikke skru av verifisering.
+  CERTIFICATE_VERIFY_FAILED – bruk `BUILD_CA_FILE=/sti/ca.pem docker compose build` (valgfri BuildKit-secret `ca`,
+  issue #13; testet med og uten fil). Ikke skru av verifisering.
 - TLS-probe mot www.cloudflare.com:443 fra containeren (SCAN_ALLOW=0.0.0.0/0 kun i testcontaineren):
   ServerHello med X25519MLKEM768, TLS 1.3, `kex_state=hybrid`; full API-skann -> score 9 (Lav), CSV ok.
   **Forbehold:** testmiljøets egress-gateway terminerer TLS (sertkjeden var utstedt av «Egress Gateway CA»),
