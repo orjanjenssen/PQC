@@ -13,20 +13,45 @@ from . import dnscheck
 from .ike import scan_ike
 from .ssh import scan_ssh
 from .tls import scan_tls
-from .util import is_ip
+from .util import STARTTLS, is_ip
 
-# port -> (probe, tjenestetype)
+# port -> (probe, kanal). probe: tls | ssh | ike | en STARTTLS-variant fra util.STARTTLS
 PROFILES = {
-    "web":  {443: ("tls", "web"), 8443: ("tls", "web"), 4443: ("tls", "web"), 9443: ("tls", "mgmt")},
-    "mail": {25: ("smtp", "mail"), 587: ("smtp", "mail"), 465: ("tls", "mail"), 993: ("tls", "mail"), 995: ("tls", "mail")},
-    "ssh":  {22: ("ssh", "ssh")},
-    "vpn":  {500: ("ike", "vpn")},
-    "ldap": {636: ("tls", "ldaps"), 3269: ("tls", "ldaps")},
+    "web":   {443: ("tls", "web"), 8443: ("tls", "web"), 4443: ("tls", "web"), 9443: ("tls", "mgmt")},
+    "mail":  {25: ("smtp", "mail"), 587: ("smtp", "mail"), 465: ("tls", "mail"), 993: ("tls", "mail"),
+              995: ("tls", "mail"), 143: ("imap", "mail"), 110: ("pop3", "mail")},
+    "ssh":   {22: ("ssh", "ssh")},
+    "vpn":   {500: ("ike", "vpn"), 10443: ("tls", "vpn"), 4433: ("tls", "vpn")},
+    "ldap":  {636: ("tls", "ldaps"), 3269: ("tls", "ldaps"), 389: ("ldap", "ldaps"), 2083: ("tls", "ldaps")},
+    "db":    {5432: ("postgres", "db"), 3306: ("mysql", "db"), 6380: ("tls", "db"), 27017: ("tls", "db"),
+              9200: ("tls", "db"), 9093: ("tls", "db")},
+    "iot":   {8883: ("tls", "iot"), 5671: ("tls", "iot"), 802: ("tls", "iot"), 4843: ("tls", "iot")},
+    "voip":  {5061: ("tls", "voip"), 5222: ("xmpp", "voip"), 5223: ("tls", "voip")},
+    "mgmt":  {830: ("ssh", "mgmt"), 6443: ("tls", "mgmt"), 2376: ("tls", "mgmt"), 2379: ("tls", "mgmt"),
+              9339: ("tls", "mgmt"), 57400: ("tls", "mgmt"), 6514: ("tls", "mgmt"), 5986: ("tls", "mgmt")},
+    "remote": {3389: ("rdp", "remote")},
+    "dns":   {853: ("tls", "dns")},
+    "file":  {21: ("ftp", "file"), 990: ("tls", "file")},
 }
 DEFAULT_PROFILES = ["web", "ssh", "vpn", "mail"]
 PORT_DEFAULTS = {p: v for prof in PROFILES.values() for p, v in prof.items()}
 PORT_DEFAULTS.update({2222: ("ssh", "ssh"), 4500: ("ike", "vpn")})
-CHANNEL_LABEL = {"web": "Web", "mgmt": "Administrasjon", "mail": "E-post", "ssh": "SSH", "vpn": "VPN", "ldaps": "LDAPS"}
+CHANNEL_LABEL = {"web": "Web", "mgmt": "Administrasjon", "mail": "E-post", "ssh": "SSH", "vpn": "VPN",
+                 "ldaps": "Katalog/AAA", "db": "Database", "iot": "IoT/OT", "voip": "VoIP/samhandling",
+                 "remote": "Fjerntilgang", "dns": "DNS", "file": "Filoverføring"}
+# URL-skjema -> (standardport, probe, kanal)
+SCHEMES = {
+    "https": (443, "tls", "web"), "ssh": (22, "ssh", "ssh"), "ike": (500, "ike", "vpn"),
+    "smtp": (25, "smtp", "mail"), "submission": (587, "smtp", "mail"), "smtps": (465, "tls", "mail"),
+    "imap": (143, "imap", "mail"), "imaps": (993, "tls", "mail"), "pop3": (110, "pop3", "mail"),
+    "pop3s": (995, "tls", "mail"), "ldap": (389, "ldap", "ldaps"), "ldaps": (636, "tls", "ldaps"),
+    "radsec": (2083, "tls", "ldaps"), "postgres": (5432, "postgres", "db"), "postgresql": (5432, "postgres", "db"),
+    "mysql": (3306, "mysql", "db"), "rediss": (6380, "tls", "db"), "mongodb": (27017, "tls", "db"),
+    "mqtts": (8883, "tls", "iot"), "amqps": (5671, "tls", "iot"), "sips": (5061, "tls", "voip"),
+    "xmpp": (5222, "xmpp", "voip"), "rdp": (3389, "rdp", "remote"), "dot": (853, "tls", "dns"),
+    "ftp": (21, "ftp", "file"), "ftps": (990, "tls", "file"), "netconf": (830, "ssh", "mgmt"),
+    "syslog-tls": (6514, "tls", "mgmt"), "tls": (443, "tls", "web"),
+}
 
 MAX_HOSTS = int(os.environ.get("MAX_HOSTS", "256"))
 MAX_SERVICES = int(os.environ.get("MAX_SERVICES", "400"))
@@ -88,7 +113,8 @@ def allowed(ip: str, nets) -> bool:
     return any(a in n for n in nets if n.version == a.version)
 
 
-PORT_RE = re.compile(r"^(\d+)(?:/(tls|ssh|smtp|ike))?$")
+PROBES = ("tls", "ssh", "ike", "smtp", "imap", "pop3", "ftp", "ldap", "xmpp", "postgres", "mysql", "rdp")
+PORT_RE = re.compile(r"^(\d+)(?:/(" + "|".join(PROBES) + r"))?$")
 
 
 def parse_extra_ports(s: str) -> dict:
@@ -97,8 +123,14 @@ def parse_extra_ports(s: str) -> dict:
         m = PORT_RE.match(tok.strip())
         if m:
             p = int(m.group(1))
-            kind = m.group(2) or ("ssh" if p in (22, 2222) else "ike" if p in (500, 4500) else "tls")
-            out[p] = (kind, {"ssh": "ssh", "ike": "vpn", "smtp": "mail"}.get(kind, "web"))
+            if m.group(2):
+                kind = m.group(2)
+                chan = PORT_DEFAULTS.get(p, (None, None))[1] if PORT_DEFAULTS.get(p, ("",))[0] == kind else None
+                out[p] = (kind, chan or {"ssh": "ssh", "ike": "vpn", "smtp": "mail", "imap": "mail", "pop3": "mail",
+                                         "ldap": "ldaps", "postgres": "db", "mysql": "db", "xmpp": "voip",
+                                         "rdp": "remote", "ftp": "file"}.get(kind, "web"))
+            else:
+                out[p] = PORT_DEFAULTS.get(p, ("tls", "web"))
     return out
 
 
@@ -121,10 +153,9 @@ def build_targets(text: str, profiles: list[str], extra_ports: str, discover: bo
         if "://" in tok:
             u = urlparse(tok)
             name = u.hostname
-            p = u.port or {"https": 443, "ldaps": 636, "ssh": 22, "smtp": 25, "ike": 500}.get(u.scheme, 443)
-            kind = {"ssh": ("ssh", "ssh"), "smtp": ("smtp", "mail"), "ike": ("ike", "vpn"),
-                    "ldaps": ("tls", "ldaps")}.get(u.scheme, ("tls", "web"))
-            explicit = {p: kind}
+            dport, probe, chan = SCHEMES.get(u.scheme, (443, "tls", "web"))
+            p = u.port or dport
+            explicit = {p: (probe, chan)}
         elif "/" in tok:
             try:
                 net = ipaddress.ip_network(tok, strict=False)
@@ -207,8 +238,8 @@ def run_probe(svc: dict) -> dict:
     try:
         if svc["probe"] == "tls":
             r = scan_tls(ip, port, sni=sni, timeout=TIMEOUT)
-        elif svc["probe"] == "smtp":
-            r = scan_tls(ip, port, sni=sni, timeout=TIMEOUT + 4, starttls="smtp")
+        elif svc["probe"] in STARTTLS:
+            r = scan_tls(ip, port, sni=sni, timeout=TIMEOUT + 4, starttls=svc["probe"])
         elif svc["probe"] == "ssh":
             r = scan_ssh(ip, port, timeout=TIMEOUT)
         elif svc["probe"] == "ike":

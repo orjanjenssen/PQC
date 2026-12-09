@@ -13,7 +13,8 @@ tiltaksplan for 30/90/365 dager. Kjører kun internt; ingen data forlater server
 | Kanal | Probe | PQ-kriterium |
 |---|---|---|
 | Web / admin / LDAPS / IMAPS (TLS) | Egenbygd ClientHello med X25519MLKEM768-key_share + versjonsprober SSLv3–TLS 1.3 + sertifikatkjede | Serveren velger `X25519MLKEM768`, `SecP256r1MLKEM768` eller `SecP384r1MLKEM1024` |
-| SMTP 25/587 | STARTTLS, deretter samme TLS-prober | Samme |
+| STARTTLS: SMTP 25/587, IMAP 143, POP3 110, FTP 21, LDAP 389, XMPP 5222, PostgreSQL 5432, MySQL 3306, RDP 3389 | Protokollens egen oppgradering til TLS, deretter samme TLS-prober | Samme |
+| IoT/OT, VoIP, administrasjon, databaser (TLS-porter) | Profiler: `iot` (MQTTS 8883, AMQPS 5671, OPC UA 4843 …), `voip` (SIP-TLS 5061), `mgmt` (NETCONF 830, Kubernetes 6443, gNMI 9339 …), `db`, `ldap`, `remote`, `file`, `dns` (DoT 853) | Samme |
 | SSH | Leser serverens KEXINIT + vertsnøkler (paramiko, ingen innlogging) | `mlkem768x25519-sha256`, `mlkem768nistp256`, `mlkem1024nistp384`, `sntrup761x25519` |
 | IKEv2 UDP/500 | IKE_SA_INIT med ADDKE1 = ML-KEM-768/1024 (RFC 9370) + klassisk fallback; COOKIE og INVALID_KE håndteres; egen probe for DH-gr. 1/2/5 | Responderen velger forslaget med ML-KEM |
 | DNS | DNSSEC-algoritmer, DKIM-nøkkelstørrelse (vanlige selektorer) | – |
@@ -44,8 +45,8 @@ curl -u pq:<passord> http://localhost:8080/healthz
 
 Åpne `http://<vm>:8080`. Legg den gjerne bak eksisterende reverse proxy/TLS.
 
-**Brannmur:** VM-en må nå målene på TCP 22/25/443/465/587/636/993/995/3269/4443/8443/9443
-og UDP 500. Klientene trenger bare TCP 8080 inn.
+**Brannmur:** VM-en må nå målene på portene i de valgte profilene (standard: TCP 22/25/443/465/587/993/995/4443/8443/9443
+og UDP 500; flere med `iot`, `db`, `mgmt` osv. – se `PROFILES` i `app/scanner/engine.py`). Klientene trenger bare TCP 8080 inn.
 
 Hvis skanneren ikke når nett fra docker-bridgen: sett `network_mode: host` i
 `docker-compose.yml` og fjern `ports`.

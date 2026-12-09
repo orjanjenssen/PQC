@@ -16,7 +16,9 @@ const STATE = {
   draft: { label: "Utkast-Kyber", color: "var(--draft)" },
   unverifiable: { label: "Ikke verifiserbar", color: "var(--unver)" },
 };
-const CHAN = { web: "Web", mgmt: "Administrasjon", mail: "E-post", ssh: "SSH", vpn: "VPN", ldaps: "LDAPS" };
+const CHAN = { web: "Web", mgmt: "Administrasjon", mail: "E-post", ssh: "SSH", vpn: "VPN", ldaps: "Katalog/AAA", db: "Database", iot: "IoT/OT", voip: "VoIP/samhandling", remote: "Fjerntilgang", dns: "DNS", file: "Filoverføring" };
+const PROFILE = { web: "Web", mail: "E-post", ssh: "SSH", vpn: "VPN", ldap: "Katalog/AAA", db: "Database", iot: "IoT/OT", voip: "VoIP", mgmt: "Nettverksstyring", remote: "Fjerntilgang", dns: "DNS-over-TLS", file: "FTP/FTPS" };
+const DEFAULT_PROFILES = ["web", "ssh", "vpn", "mail"];
 const KIND = { vuln: "Aktuell sårbarhet", transition: "Overgangsrisiko", info: "Info", good: "På plass" };
 const DIMS = [
   ["hygiene", "Dagens kryptohygiene", "Utdatert TLS, svake nøkler og DKIM-problemer du kan fikse i dag.", "◎"],
@@ -94,14 +96,11 @@ async function renderHome() {
       <input id="q" placeholder="example.com, 10.10.0.0/24, vpn.example.com:500 …" aria-label="Mål">
       <button class="btn" type="submit">Skann <span>→</span></button>
     </form>
-    <div class="trust"><span>Kjører kun on-prem</span><span>TLS, e-post, VPN (IKEv2) og SSH</span><span>Ingen innlogging, ingen exploits</span></div>
+    <div class="trust"><span>Selvhostet</span><span>Web, e-post, VPN, SSH, databaser, IoT, VoIP m.m.</span><span>Ingen innlogging, ingen exploits</span></div>
     <details class="adv"><summary>Flere mål og innstillinger</summary>
       <label>Mål (ett per linje: domene, vertsnavn, IP, CIDR, host:port eller URL)</label>
       <textarea id="ta" placeholder="example.com&#10;10.20.30.0/27&#10;https://portal.example.com:8443&#10;vpn.example.com:500"></textarea>
-      <div class="row" id="profiles">
-        ${[["web", "Web 443/8443/4443/9443"], ["ssh", "SSH 22"], ["vpn", "VPN UDP 500"], ["mail", "E-post 25/587/465/993"], ["ldap", "LDAPS 636/3269"]]
-        .map(([k, l]) => `<label class="chip ${k !== "ldap" ? "on" : ""}"><input type="checkbox" value="${k}" ${k !== "ldap" ? "checked" : ""}>${l}</label>`).join("")}
-      </div>
+      <div class="row" id="profiles">${profileChips(null)}</div>
       <div class="row"><label>Ekstra porter <input class="inp" id="xp" placeholder="8080, 2222/ssh, 10443"></label>
         <label class="chip on"><input type="checkbox" id="disc" checked>Oppdag underdomener og MX</label>
         <label>Navn <input class="inp" id="nm" placeholder="valgfritt"></label></div>
@@ -127,13 +126,23 @@ async function renderHome() {
   <h2 class="sec" id="faq">FAQ</h2><p class="secsub">Svar på vanlige spørsmål om post-kvante-beredskap</p>
   ${faq()}`;
 
-  $$("#profiles .chip, .adv .chip").forEach(c => c.addEventListener("change", () => c.classList.toggle("on", $("input", c).checked)));
+  $(".adv").addEventListener("change", e => { const c = e.target.closest(".chip"); if (c) c.classList.toggle("on", $("input", c).checked); });
   $("#f").addEventListener("submit", startScan);
   api("/api/config").then(c => {
+    $("#profiles").innerHTML = profileChips(c.profiles);
     const mode = c.mode === "public" ? "Offentlig modus: alle offentlige adresser + " : "Privat modus: ";
     $("#cfg").textContent = `${mode}SCAN_ALLOW ${c.allow.join(", ")}${c.allow_domains?.length ? ` · domener ${c.allow_domains.join(", ")}` : ""} · maks ${c.max_hosts} verter per skann`;
   }).catch(() => { });
   loadHistory();
+}
+
+function profileChips(profiles) {
+  const keys = profiles ? Object.keys(profiles) : Object.keys(PROFILE);
+  return keys.map(k => {
+    const on = DEFAULT_PROFILES.includes(k);
+    const ports = profiles ? ` <span class="hint">${profiles[k].join("/")}</span>` : "";
+    return `<label class="chip ${on ? "on" : ""}"><input type="checkbox" value="${esc(k)}" ${on ? "checked" : ""}>${esc(PROFILE[k] || k)}${ports}</label>`;
+  }).join("");
 }
 
 function qcards(a) {

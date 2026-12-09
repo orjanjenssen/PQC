@@ -38,7 +38,10 @@ def _l(lang: str) -> dict:
     return L.get(lang, L["nb"])
 
 
-CHANNEL_VALUE = {"vpn": 3.0, "ssh": 2.5, "mgmt": 2.2, "ldaps": 2.2, "mail": 2.0, "web": 1.5}
+# Kanalverdi i «høst nå, dekrypter senere»: hvor lenge dataene typisk må være hemmelige
+CHANNEL_VALUE = {"vpn": 3.0, "db": 2.8, "ssh": 2.5, "remote": 2.5, "ldaps": 2.2, "mgmt": 2.2, "iot": 2.2,
+                 "voip": 2.0, "mail": 2.0, "file": 1.8, "dns": 1.5, "web": 1.5}
+CHANNEL_ORDER = ["vpn", "db", "ssh", "remote", "ldaps", "mgmt", "iot", "voip", "mail", "file", "dns", "web"]
 KEX_RISK = {"hybrid": 0, "pq": 0, "draft": 55, "classical": 100, "unverifiable": 60}
 
 
@@ -46,6 +49,10 @@ def band(score: float, lang: str = "nb") -> dict:
     s = round(score)
     key = "low" if s < 25 else "medium" if s < 50 else "elevated" if s < 70 else "high"
     return {"key": key, "label": _l(lang)["band"][key]}
+
+
+def _is_tls(s: dict) -> bool:
+    return s.get("protocol") == "tls" or s.get("probe") in ("tls", "smtp")
 
 
 def _hay(s: dict) -> str:
@@ -95,7 +102,7 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
         h = [0]
         st = s.get("kex_state", "unverifiable")
         s["vendor_detected"] = _vendor(s)
-        if s["probe"] in ("tls", "smtp"):
+        if _is_tls(s):
             v = s.get("versions", {})
             if v.get("SSLv3"):
                 h.append(100); issues["sslv3"].append(sid)
@@ -167,7 +174,7 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
 
         # Smidighet
         agility = None
-        if s["probe"] in ("tls", "smtp") and s.get("chain"):
+        if _is_tls(s) and s.get("chain"):
             lt = s["chain"][0]["lifetime_days"]
             agility = 15 if lt <= 100 else 30 if lt <= 200 else 45 if lt <= 398 else 65 if lt <= 825 else 85
             if not s.get("versions", {}).get("TLS 1.3"):
@@ -270,7 +277,8 @@ def build_findings(issues, services, lang: str = "nb") -> list[dict]:
 
 def matrix(services) -> dict:
     states = ["hybrid", "classical", "draft", "unverifiable"]
-    chans = [c for c in ["vpn", "ssh", "mgmt", "mail", "ldaps", "web"] if any(s["channel"] == c for s in services)]
+    chans = [c for c in CHANNEL_ORDER if any(s["channel"] == c for s in services)]
+    chans += sorted({s["channel"] for s in services} - set(chans))
     grid = {c: {st: 0 for st in states} for c in chans}
     for s in services:
         st = "hybrid" if s.get("kex_state") == "pq" else s.get("kex_state", "unverifiable")
