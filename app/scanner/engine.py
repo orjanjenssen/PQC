@@ -5,6 +5,7 @@ import ipaddress
 import os
 import re
 import socket
+import secrets
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urlparse
@@ -252,6 +253,27 @@ def build_targets(text: str, profiles: list[str], extra_ports: str, discover: bo
     return services, dinfo
 
 
+ACCEPT_ALL_MIN = 4  # minst så mange åpne TCP-porter før vi sjekker om verten godtar alt
+
+
+def _accept_all_hosts(svcs) -> set[str]:
+    """IP-er der to tilfeldige, lite brukte høye porter også er «åpne»."""
+    counts = {}
+    for s in svcs:
+        if s["transport"] == "tcp":
+            counts[s["ip"]] = counts.get(s["ip"], 0) + 1
+    cand = [ip for ip, n in counts.items() if n >= ACCEPT_ALL_MIN]
+    out = set()
+    rnd = secrets.SystemRandom()
+    with ThreadPoolExecutor(max_workers=16) as ex:
+        futs = {ex.submit(lambda ip: all(tcp_open(ip, rnd.randint(40000, 64999)) for _ in range(2)), ip): ip
+                for ip in cand}
+        for f in as_completed(futs):
+            if f.result():
+                out.add(futs[f])
+    return out
+
+
 def tcp_open(ip, port, timeout=1.5) -> bool:
     try:
         with socket.create_connection((ip, port), timeout=timeout):
@@ -312,6 +334,14 @@ def run_scan(text: str, profiles: list[str], extra_ports: str, discover: bool, p
                 progress("ports", done, len(futs), f"{len(open_svcs)} åpne så langt")
     open_svcs = open_svcs[:MAX_SERVICES]
 
+    # Verter som godtar TCP på alle porter (DDoS-vern, tarpit, SYN-proxy) gir mange «åpne» porter som
+    # ikke svarer. Sjekk to tilfeldige høye porter; er begge åpne, merkes vertens tjenester accept_all,
+    # og de som ikke svarer på proben, utelates etterpå i stedet for å telle som «ikke verifiserbar».
+    accept_all = _accept_all_hosts(open_svcs)
+    for s in open_svcs:
+        if s["ip"] in accept_all:
+            s["accept_all"] = True
+
     results = []
     n_tls = sum(1 for s in open_svcs if s["probe"] == "tls" or s["probe"] in STARTTLS)
     enum = enum_decision(enum_groups, n_tls)
@@ -330,6 +360,20 @@ def run_scan(text: str, profiles: list[str], extra_ports: str, discover: bool, p
 
     # Stille IKE-mål tas bare med når de var eksplisitt oppgitt (host:500)
     results = [r for r in results if not r.get("_silent") or r.get("explicit")]
+
+    # Stille porter på verter som godtar alt, utelates (eksplisitt oppgitte porter beholdes)
+    dropped = {}
+    kept = []
+    for r in results:
+        if (r.get("accept_all") and r.get("kex_state") == "unverifiable" and not r.get("no_tls")
+                and not r.get("explicit")):
+            dropped.setdefault((r["host"], r["ip"]), []).append(r["port"])
+            continue
+        kept.append(r)
+    results = kept
+    for (host, ip), ports in dropped.items():
+        dinfo["skipped"].append(f"{host} ({ip}): godtar TCP på alle porter (mulig DDoS-vern/SYN-proxy) – "
+                                f"{len(ports)} porter uten svar utelatt: {', '.join(map(str, sorted(ports)))}")
 
     progress("dns", 0, 1, "Leser DNSSEC og DKIM")
     domain_info = {"skipped": dinfo["skipped"], "domains": {}}
