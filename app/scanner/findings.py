@@ -116,6 +116,12 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
     ]),
     "traffic_classical_on_hybrid": ("transition", "low", 90, []),
     "traffic_legacy": ("info", "medium", 30, []),
+    "iis_nemesiis": ("advisory", "high", 30, [
+        ("Windows / .NET Framework (patch)", "Installer .NET Framework-sikkerhetsoppdateringen fra 8. desember 2026 og start serveren PÅ NYTT.\n! Omstart er nødvendig – en patchrapport som sier «installert» mens omstart venter, er ikke trygg.\n! Verifiser bygget mot Microsoft Security Update Guide etterpå. Et 404-svar på en spesiell sti beviser IKKE at serveren er patchet.\n! Berører klassisk ASP.NET på .NET Framework (3.5, 4.6.2, 4.7–4.7.2, 4.8–4.8.1). ASP.NET Core er ikke berørt."),
+        ("Kan ikke patche nå (midlertidig)", "! Legg admin-portaler (RD Web Access, WSUS, Exchange OWA, SharePoint) bak VPN eller IP-allowlist.\n! Deaktiver «legacy path handling» i web.config der det er kompatibelt, eller mål .NET Framework 4.6.2+ (test først).\n! WAF-regler (Akamai/Cloudflare/Azure) er midlertidig dekning, ikke erstatning for patch."),
+        ("Samtidig (relaterte IIS-CVE-er)", "! CVE-2026-145705 «iis2bleed» (http.sys) kan lekke ASP.NET machineKey – egen oppdatering i desember-cumulative.\n! CVE-2026-105519 (native IIS) – egen out-of-band-oppdatering; krever Forms-auth + konfig-baserte tilgangsregler.\n! Rotér ASP.NET machineKey hvis nøkkeleksponering ikke kan utelukkes."),
+        ("Mistanke om kompromittering", "! Patch fjerner ikke en angriper som alt har kjørt kode. Isoler verten FØR omstart (bevar spor).\n! Se etter .aspx/.ashx-webshells i webroot, nye kontoer, ukjente planlagte oppgaver og w3wp.exe som starter cmd.exe/vbc.exe.\n! Rotér machineKey og kontopassord; bygg om fra kjent-god backup ved funn utover enkle oppdagingskommandoer."),
+    ]),
     "no_tls": ("vuln", "high", 30, [
         ("vsftpd", "ssl_enable=YES\nforce_local_logins_ssl=YES\nforce_local_data_ssl=YES\nssl_tlsv1_2=YES\nssl_sslv3=NO\nrsa_cert_file=/etc/ssl/certs/ftp.pem\nrsa_private_key_file=/etc/ssl/private/ftp.key"),
         ("MySQL / MariaDB (my.cnf)", "[mysqld]\nrequire_secure_transport = ON\ntls_version = TLSv1.2,TLSv1.3\nssl_cert = /etc/mysql/server-cert.pem\nssl_key  = /etc/mysql/server-key.pem"),

@@ -56,6 +56,21 @@ def _own_stack(s: dict) -> bool:
     return bool(vendors.own_stack(f'{s.get("banner","")} {s.get("server_header","") or ""}'))
 
 
+def nemesiis_signal(s: dict) -> str | None:
+    """Rådgivningssignal for CVE-2026-142748 (NemesIIS): klassisk ASP.NET på .NET Framework under IIS.
+
+    Kun passivt, fra headere som skanneren alt leser (ingen spesial-forespørsel sendes).
+    «aspnet» = X-AspNet-Version/X-Powered-By bekrefter klassisk ASP.NET (klart i omfang).
+    «iis» = bare Microsoft-IIS i Server-headeren (kan være klassisk ASP.NET, ASP.NET Core
+    (ikke berørt) eller statisk – svakere signal). Sier aldri at verten er sårbar."""
+    pb = (s.get("x_powered_by") or "").lower()
+    if s.get("x_aspnet_version") or "asp.net" in pb:
+        return "aspnet"
+    if "microsoft-iis" in (s.get("server_header") or "").lower():
+        return "iis"
+    return None
+
+
 def _key_trust(key: dict) -> int:
     t, b = key.get("type"), key.get("bits", 0)
     if t == "ML-DSA":
@@ -136,6 +151,12 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
                 issues["traffic_legacy"].append(sid)
         if s.get("hybrid_not_preferred"):
             issues["hybrid_not_preferred"].append(sid)  # info om rekkefølge, påvirker ikke score
+        sig = nemesiis_signal(s)
+        if sig:
+            # Rådgivning om CVE-2026-142748 (NemesIIS). Patchenivå sees ikke fra nettet,
+            # så dette er ikke et bekreftet funn og teller IKKE i PQ-scoren.
+            s["nemesiis"] = sig
+            issues["iis_nemesiis"].append(sid)
         if st == "draft":
             issues["draft_kyber"].append(sid)
         if s.get("no_tls"):
@@ -256,7 +277,7 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
 
 
 # -------------------------------------------------------------- funn
-ORDER = {"vuln": 0, "transition": 1, "info": 2, "good": 3}
+ORDER = {"vuln": 0, "advisory": 1, "transition": 2, "info": 3, "good": 4}
 SEV = {"high": 0, "medium": 1, "low": 2}
 
 

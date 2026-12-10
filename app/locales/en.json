@@ -47,6 +47,11 @@
     "prof.dns": "DNS over TLS",
     "prof.file": "FTP/FTPS",
     "kind.vuln": "Current vulnerability",
+    "tag.nemesiis": "NemesIIS?",
+    "d.nemesiis": "NemesIIS (CVE-2026-142748)",
+    "d.nemesiis.aspnet": "Classic ASP.NET confirmed from header – in scope for CVE-2026-142748. Verify the 8 Dec 2026 .NET update is installed and the server restarted. Patch level is not visible from the network.",
+    "d.nemesiis.iis": "IIS detected (Server header). May be classic ASP.NET (affected), ASP.NET Core (not affected) or static. Verify the .NET version and patch locally.",
+    "kind.advisory": "Advisory",
     "kind.transition": "Transition risk",
     "kind.info": "Info",
     "kind.good": "In place",
@@ -593,6 +598,11 @@
       "detail": "",
       "fix": "Renew in time."
     },
+    "iis_nemesiis": {
+      "title": "IIS/ASP.NET: verify patch against NemesIIS (CVE-2026-142748)",
+      "detail": "One or more services run IIS or classic ASP.NET. CVE-2026-142748 \"NemesIIS\" is a critical pre-authentication RCE (CVSS 9.8) in classic ASP.NET on the .NET Framework under IIS, under active exploitation since 9 December 2026 (CISA KEV). This is an ADVISORY, not a confirmed finding: the patch level is not visible from the network, and the scanner sends no exploit request. The signal is passive, from the Server/X-AspNet-Version/X-Powered-By headers the scanner already reads. Affects Windows Server 2012–2025 and .NET Framework 3.5/4.6.2/4.7–4.7.2/4.8–4.8.1; ASP.NET Core is not affected. Exposed products include Exchange (OWA), RD Web Access, WSUS, SharePoint and Citrix portals. Note: only HTTPS services in this scan are assessed – internal IIS not exposed here, and plain HTTP (port 80), are not seen. Does not affect the PQ score.",
+      "fix": "Install the 8 December 2026 .NET Framework update and restart the server. Verify the build against the Microsoft Security Update Guide. Do not rely on a 404 response as proof that the server is safe."
+    },
     "no_tls": {
       "title": "Service answers without encryption (no TLS)",
       "detail": "The service answered in its own protocol but does not offer or accept TLS (e.g. FTP without AUTH TLS, MySQL without SSL, SMTP without STARTTLS). User names, passwords and data travel in cleartext and can be read by anyone on the path – today, not only with a future quantum computer.",
@@ -650,6 +660,7 @@
     "none": "No findings that require action.",
     "kind": {
       "vuln": "Current vulnerability",
+      "advisory": "Advisory",
       "transition": "Transition risk",
       "info": "Info"
     },

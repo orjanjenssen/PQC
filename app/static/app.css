@@ -79,6 +79,7 @@ p.secsub{text-align:center;color:var(--tx2);margin:0 0 30px}
 .pill.high{color:#f87171;border-color:#ef444466;background:#ef444414}
 .pill.unver{color:#a78bfa;border-color:#8b5cf666;background:#8b5cf614}
 .pill.vuln{color:#f87171;border-color:#ef444466;background:#ef444414}
+.pill.advisory{color:#fca5a5;border-color:#ef444466;background:#ef444410}
 .pill.transition{color:#fbbf24;border-color:#f59e0b66;background:#f59e0b14}
 .pill.info{color:#60a5fa;border-color:#3b82f666;background:#3b82f614}
 .pill.good{color:var(--low);border-color:#22c55e66;background:#22c55e14}

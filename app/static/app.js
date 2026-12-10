@@ -312,7 +312,7 @@ function renderReport(d) {
     $("#tbl").innerHTML = `<tr>${cols.map(([k, l]) => `<th data-k="${k}">${l}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr>` +
       rows.map(s => `<tr class="r" data-id="${esc(s.id)}"><td class="mono">${esc(s.id)}</td><td>${esc(s.host)}${s.host !== s.ip ? `<div class="hint mono">${esc(s.ip)}</div>` : ""}</td>
         <td class="mono">${s.port}${s.transport === "udp" ? "/udp" : ""}</td><td>${esc(chanLabel(s.channel))}</td>
-        <td><span class="st"><i class="dot" style="background:${STATE_COLOR[s.kex_state] || "var(--unver)"}"></i>${esc(stateLabel(s.kex_state))}</span>${s.ppk ? ` <span class="tag" style="border-color:var(--hybrid)">${t("tag.ppk")}</span>` : ""}${s.no_tls ? ` <span class="tag" style="white-space:nowrap;border-color:var(--high)">${t("tag.notls")}</span>` : ""}${s.mitigation ? ` <span class="tag">${t("mit.tag")}</span>` : ""}${s.traffic && (s.traffic.hybrid + s.traffic.classical) ? ` <span class="tag" style="white-space:nowrap;border-color:${s.traffic.classical ? "var(--classical)" : "var(--hybrid)"}">${t("tag.traffic", { p: Math.round(100 * s.traffic.hybrid / (s.traffic.hybrid + s.traffic.classical)) })}</span>` : ""}</td>
+        <td><span class="st"><i class="dot" style="background:${STATE_COLOR[s.kex_state] || "var(--unver)"}"></i>${esc(stateLabel(s.kex_state))}</span>${s.ppk ? ` <span class="tag" style="border-color:var(--hybrid)">${t("tag.ppk")}</span>` : ""}${s.no_tls ? ` <span class="tag" style="white-space:nowrap;border-color:var(--high)">${t("tag.notls")}</span>` : ""}${s.nemesiis ? ` <span class="tag" style="white-space:nowrap;border-color:var(--high)">${t("tag.nemesiis")}</span>` : ""}${s.mitigation ? ` <span class="tag">${t("mit.tag")}</span>` : ""}${s.traffic && (s.traffic.hybrid + s.traffic.classical) ? ` <span class="tag" style="white-space:nowrap;border-color:${s.traffic.classical ? "var(--classical)" : "var(--hybrid)"}">${t("tag.traffic", { p: Math.round(100 * s.traffic.hybrid / (s.traffic.hybrid + s.traffic.classical)) })}</span>` : ""}</td>
         <td class="mono" style="font-size:12px">${esc(s.kex_group || "–")}</td><td>${esc(tlsSummary(s))}</td><td>${esc(keySummary(s))}</td><td>${cnsaBadge(s.cnsa)}</td><td>${esc(s.vendor_detected || "")}</td></tr>`).join("");
   }
   drawTable();
@@ -518,6 +518,8 @@ function detailHtml(s) {
   if (s.hybrid_not_preferred) h += kv(t("d.notpref"), `<span class="err">${t("d.notpref.v")}</span>`);
   if (s.negotiated_cipher) h += kv(t("d.negotiated"), esc(`${s.negotiated_version} ${s.negotiated_cipher}`));
   if (s.server_header) h += kv(t("d.server"), esc(s.server_header));
+  if (s.x_powered_by || s.x_aspnet_version) h += kv("ASP.NET", `<span class="mono">${esc([s.x_powered_by, s.x_aspnet_version && ("X-AspNet-Version: " + s.x_aspnet_version)].filter(Boolean).join(" · "))}</span>`);
+  if (s.nemesiis) h += kv(t("d.nemesiis"), `<span class="err">${t(s.nemesiis === "aspnet" ? "d.nemesiis.aspnet" : "d.nemesiis.iis")}</span>`);
   if (s.weak_ciphers) h += kv(t("d.weak"), esc(s.weak_ciphers.join(", ")));
   if (s.banner) h += kv(t("d.banner"), `<span class="mono">${esc(s.banner)}</span>`);
   if (s.kex) h += kv("SSH KEX", `<span class="mono">${esc(s.kex.join(", "))}</span>`);

@@ -416,8 +416,13 @@ def fetch_chain(host, port, sni, timeout=6.0, starttls=None, http=True) -> dict:
                 ss.sendall(req.encode())
                 resp = ss.recv(4096).decode("latin-1", "replace")
                 for line in resp.split("\r\n"):
-                    if line.lower().startswith("server:"):
+                    low = line.lower()
+                    if low.startswith("server:"):
                         out["server_header"] = line.split(":", 1)[1].strip()[:80]
+                    elif low.startswith("x-aspnet-version:"):
+                        out["x_aspnet_version"] = line.split(":", 1)[1].strip()[:40]
+                    elif low.startswith("x-powered-by:"):
+                        out["x_powered_by"] = line.split(":", 1)[1].strip()[:80]
             except Exception:
                 pass
         ss.close()
