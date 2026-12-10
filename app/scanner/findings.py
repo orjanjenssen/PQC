@@ -50,22 +50,22 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
         ("ACME (certbot)", "certbot renew"),
     ]),
     "ssh_weak_kex": ("vuln", "medium", 30, [
-        ("Cisco IOS XE", "ip ssh server algorithm kex ecdh-sha2-nistp384 ecdh-sha2-nistp256 diffie-hellman-group16-sha512"),
+        ("Cisco IOS / IOS XE", "ip ssh server algorithm kex ecdh-sha2-nistp384 ecdh-sha2-nistp256\n! Nyere IOS XE: legg gjerne til diffie-hellman-group16-sha512 sist.\n! Ikke ta med *-sha1 (group14-sha1, group-exchange-sha1). Sjekk hva plattformen har:\n!   ip ssh server algorithm kex ?\n! Verifiser: show ip ssh"),
         CISCO_SSH_PQC,
         ("Junos", "set system services ssh key-exchange ecdh-sha2-nistp384"),
         ("OpenSSH (sshd_config)", "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256,ecdh-sha2-nistp384"),
     ]),
     "ssh_weak_enc": ("vuln", "high", 30, [
-        ("Cisco IOS XE", "ip ssh server algorithm encryption aes256-gcm aes128-gcm aes256-ctr aes192-ctr aes128-ctr"),
+        ("Cisco IOS / IOS XE", "ip ssh server algorithm encryption aes256-gcm aes128-gcm aes256-ctr aes192-ctr aes128-ctr\n! Eldre IOS uten GCM: ip ssh server algorithm encryption aes256-ctr aes192-ctr aes128-ctr"),
         ("Junos", "set system services ssh ciphers aes256-ctr"),
         ("OpenSSH (sshd_config)", "Ciphers aes256-gcm@openssh.com,chacha20-poly1305@openssh.com,aes256-ctr,aes128-ctr"),
     ]),
     "ssh_cbc_mac": ("vuln", "low", 30, [
-        ("Cisco IOS XE", "ip ssh server algorithm mac hmac-sha2-512 hmac-sha2-256"),
+        ("Cisco IOS / IOS XE", "ip ssh server algorithm mac hmac-sha2-512 hmac-sha2-256\n! Sjekk navnene på plattformen: ip ssh server algorithm mac ?"),
         ("OpenSSH (sshd_config)", "MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com"),
     ]),
     "ssh_hostkey_alg": ("vuln", "low", 30, [
-        ("Cisco IOS XE", "ip ssh server algorithm hostkey rsa-sha2-512 rsa-sha2-256"),
+        ("Cisco IOS / IOS XE", "ip ssh server algorithm hostkey rsa-sha2-512 rsa-sha2-256\n! Finnes ikke på eldre IOS – da gjenstår oppgradering (se «?»)"),
         ("OpenSSH (sshd_config)", "HostKeyAlgorithms ssh-ed25519,ecdsa-sha2-nistp384,rsa-sha2-512,rsa-sha2-256"),
     ]),
     "ike_weak": ("vuln", "high", 30, [
