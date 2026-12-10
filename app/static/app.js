@@ -260,7 +260,7 @@ function renderReport(d) {
         <div class="kpi"><div class="v" style="color:var(--hybrid)">${Math.round(kc.hybrid / tot * 100)} %</div><div class="l">${t("kpi.hybrid")}</div></div>
         <div class="kpi"><div class="v">${A.findings.filter(f => f.kind === "vuln").length}</div><div class="l">${t("kpi.vuln")}</div></div>
         <div class="kpi"><div class="v">${A.findings.filter(f => f.kind === "transition").length}</div><div class="l">${t("kpi.trans")}</div></div>
-        <div class="kpi"><div class="v">${S.filter(s => s.vendor_detected).length}</div><div class="l">${t("kpi.vendor")}</div></div></div>
+        <div class="kpi"><div class="v">${new Set(S.filter(s => s.vendor_detected).map(s => s.ip || s.host)).size}</div><div class="l">${t("kpi.vendor")}</div></div></div>
       ${cnsaCard(A.cnsa)}
     </section>
 

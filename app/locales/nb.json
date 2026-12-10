@@ -245,7 +245,7 @@
     "cnsa.1": "Kun CNSA 1.0",
     "cnsa.none": "Ikke CNSA",
     "cnsa.partial": "delvis vurdert",
-    "cnsa.hint": "{e} tjenester vurdert, {p} delvis (bare forhandlede algoritmer er sett – slå på TLS-gruppekartlegging for full TLS-vurdering). Grunnlag: CNSA 2.0, RFC 9151 (TLS), RFC 9212 (SSH).",
+    "cnsa.hint": "{e} tjenester vurdert, {p} delvis (ikke alt kunne leses, f.eks. SSH-vertsnøkkel, sertifikatkjede eller TLS-grupper uten kartlegging – se detaljraden). Grunnlag: CNSA 2.0, RFC 9151 (TLS), RFC 9212 (SSH).",
     "d.cnsa": "CNSA-avvik",
     "d.cnsa.ok": "ingen avvik funnet",
     "d.ppk": "PPK (RFC 8784)",
