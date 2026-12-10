@@ -168,6 +168,18 @@ Forventet: `X25519MLKEM768` fra www.cloudflare.com og `mlkem768x25519-sha256` fr
 Skannepolicyen gjelder også selvtesten; i privat modus må `cloudflare.com` stå i `SCAN_ALLOW_DOMAINS`
 (kan fjernes igjen etterpå). Se på «utstedt av»: står det en intern proxy-CA, svarte proxyen og ikke målet.
 
+Har du ingen OpenSSH 10-server, kan du starte en midlertidig i Docker (Debian trixie har OpenSSH 10.0; ingen
+brukere kan logge inn). Vertens IP må ligge i `SCAN_ALLOW`:
+
+```bash
+sudo docker run -d --name ssh10 -p 2222:22 debian:trixie sh -c "apt-get update && apt-get install -y openssh-server && mkdir -p /run/sshd && /usr/sbin/sshd -D"
+sudo docker compose exec pqsjekk python -m app.selfcheck --ssh <vertens-ip>:2222
+sudo docker rm -f ssh10
+```
+
+Verifisert (issue #6) fra et hjemmenett uten TLS-proxy: Cloudflare -> `X25519MLKEM768` (utsteder WE1) og
+OpenSSH 10.0p2 -> `mlkem768x25519-sha256`.
+
 ### Tester
 
 ```bash
@@ -247,6 +259,4 @@ det er for virksomheter som følger NSAs CNSA-krav. Regler og forbehold: [docs/n
   [`docs/testplan-ikev2-cisco.md`](docs/testplan-ikev2-cisco.md).
 - Zeek-importen er testet mot logger skrevet etter Zeeks dokumenterte format, ikke mot en ekte Zeek-installasjon.
   Hybridgruppen kan stå som `X25519MLKEM768` eller `unknown-4588` i `curve` – begge gjenkjennes.
-- TLS/SSH mot ekte OpenSSL 3.5+/OpenSSH 10 uten mellomliggende proxy er ennå ikke verifisert fra en VM
-  (`python -m app.selfcheck`).
 - Kobling mot NSA-advisory PP-26-4956, CNSA 2.0 og NSM: [`docs/nsa-nsm-mapping.md`](docs/nsa-nsm-mapping.md).
