@@ -66,8 +66,11 @@ def read_kexinit(host: str, port: int, timeout: float = 6.0) -> dict:
         s.close()
 
 
-def hostkey_details(host: str, port: int, timeout: float = 6.0) -> list[dict]:
-    """Prøv å hente selve vertsnøkkelen (type + bits) for hver nøkkeltype."""
+def hostkey_details(host: str, port: int, timeout: float = 6.0, errors: list | None = None) -> list[dict]:
+    """Prøv å hente selve vertsnøkkelen (type + bits) for hver nøkkeltype.
+
+    Feil per forsøk legges i «errors» (hvis gitt), så det synes hvorfor nøkkelen mangler
+    (f.eks. at serveren bare tilbyr chiffer klientbiblioteket ikke har)."""
     try:
         import paramiko
     except ImportError:
@@ -89,7 +92,11 @@ def hostkey_details(host: str, port: int, timeout: float = 6.0) -> list[dict]:
             k = t.get_remote_server_key()
             found.append({"type": k.get_name(), "bits": k.get_bits()})
             t.close()
-        except Exception:
+        except Exception as e:  # noqa: BLE001
+            if errors is not None:
+                msg = f"vertsnøkkel {pref[0]}: {e.__class__.__name__}: {e}"[:200]
+                if msg not in errors:
+                    errors.append(msg)
             try:
                 t.close()
             except Exception:
@@ -120,5 +127,8 @@ def scan_ssh(host: str, port: int, timeout: float = 6.0, hostkeys: bool = True) 
     v = vendors.detect(k["banner"])
     r["vendor"] = v[0] if v else vendors.own_stack(k["banner"])
     if hostkeys:
-        r["hostkeys"] = hostkey_details(host, port, timeout)
+        hk_err: list[str] = []
+        r["hostkeys"] = hostkey_details(host, port, timeout, hk_err)
+        if not r["hostkeys"]:
+            r["errors"].extend(hk_err)
     return r

@@ -146,3 +146,14 @@ class TestScanSshClassification:
         tmp.close()  # ingen lytter -> connection refused
         r = ssh.scan_ssh("127.0.0.1", port, timeout=1, hostkeys=False)
         assert r["kex_state"] == "unverifiable" and r["errors"]
+
+
+def test_missing_hostkey_reason_is_reported():
+    """Når vertsnøkkelen ikke kan hentes (her: bare chacha20, som klientbiblioteket mangler),
+    skal årsaken stå i «errors» i stedet for å forsvinne stille."""
+    with TCPStub(ssh_stub(b"SSH-2.0-OpenSSH_9.8\r\n",
+                          kexinit_packet(kex=OPENSSH10_KEX, enc=("chacha20-poly1305@openssh.com",)))) as s:
+        r = ssh.scan_ssh("127.0.0.1", s.port, timeout=3, hostkeys=True)
+    assert r["kex_state"] == "hybrid"
+    assert r["hostkeys"] == []
+    assert any(e.startswith("vertsnøkkel") for e in r["errors"])

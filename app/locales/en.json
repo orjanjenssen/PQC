@@ -245,7 +245,7 @@
     "cnsa.1": "CNSA 1.0 only",
     "cnsa.none": "Not CNSA",
     "cnsa.partial": "partially assessed",
-    "cnsa.hint": "{e} services assessed, {p} partially (only negotiated algorithms were seen – enable TLS group mapping for a full TLS assessment). Basis: CNSA 2.0, RFC 9151 (TLS), RFC 9212 (SSH).",
+    "cnsa.hint": "{e} services assessed, {p} partially (not everything could be read, e.g. SSH host key, certificate chain or TLS groups without mapping – see the detail row). Basis: CNSA 2.0, RFC 9151 (TLS), RFC 9212 (SSH).",
     "d.cnsa": "CNSA deviations",
     "d.cnsa.ok": "no deviations found",
     "d.ppk": "PPK (RFC 8784)",

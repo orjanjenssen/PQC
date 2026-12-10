@@ -109,3 +109,15 @@ def test_default_allowlist_excludes_loopback(monkeypatch):
     # eksplisitt tillatt (demo) virker fortsatt
     monkeypatch.setenv("SCAN_ALLOW", "127.0.10.0/24")
     assert engine.check_target("h", "127.0.10.11", engine.allowlist(), [], "private")[0]
+
+
+def test_dns_checks_use_scanned_domains_not_allowlist(monkeypatch):
+    """DNSSEC/DKIM skal gjelde domenene som ble skannet, ikke SCAN_ALLOW_DOMAINS (feil funnet på NAS-test)."""
+    monkeypatch.setenv("SCAN_ALLOW", "10.0.0.0/8")
+    monkeypatch.setenv("SCAN_MODE", "private")
+    monkeypatch.setenv("SCAN_ALLOW_DOMAINS", "example.com")
+    _, info = engine.build_targets("10.0.0.5", ["web"], "", True, lambda m: None)
+    assert info["domains"] == []
+    monkeypatch.setattr(engine.dnscheck, "discover", lambda name, res: {})
+    _, info = engine.build_targets("intern.test", ["web"], "", True, lambda m: None)
+    assert info["domains"] == ["intern.test"]

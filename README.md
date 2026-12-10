@@ -3,10 +3,12 @@ PQC-sjekker
 
 ## PQ-sjekk – on-prem Post-Quantum Readiness-skanner
 
-Webapp som skanner egne servere, Cisco-bokser og VPN-er og viser hvilke som
-forhandler **hybrid post-kvante nøkkelutveksling** – med risikoscore over fem
-dimensjoner, funn med Cisco-kommandoer, risikomatrise, kryptoinventar og
-tiltaksplan for 30/90/365 dager. Kjører kun internt; ingen data forlater serveren.
+Selvhostet, leverandørnøytral webapp som skanner nettsider, servere, nettverksutstyr, IoT/OT, VPN og andre
+TLS-, SSH- og IKEv2-tjenester og viser hvilke som forhandler **hybrid post-kvante nøkkelutveksling**. Rapporten har
+risikoscore over fem dimensjoner, funn med konfigurasjonseksempler for flere plattformer, risikomatrise,
+kryptoinventar, CNSA-merke, systemregister med mitigeringsplan (POA&M) og tiltaksplan for 30/90/365 dager.
+Valgfritt kan Zeek-logger vise hva klientene faktisk forhandler. Kjører kun internt; ingen data forlater serveren.
+UI og rapport på norsk (bokmål) og engelsk.
 
 ### Hva sjekkes
 
@@ -18,6 +20,7 @@ tiltaksplan for 30/90/365 dager. Kjører kun internt; ingen data forlater server
 | SSH | Leser serverens KEXINIT + vertsnøkler (paramiko, ingen innlogging) | `mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384` (CNSA 2.0-nivå), `sntrup761x25519-sha512` |
 | IKEv2 UDP/500 | IKE_SA_INIT med ADDKE1 = ML-KEM-768/1024 (RFC 9370) + klassisk fallback; COOKIE og INVALID_KE håndteres; egen probe for utdaterte DH-grupper 1/2/5 og RFC 5114-gruppene 22/23/24 (NSA PP-26-4956); `USE_PPK` (RFC 8784) | Responderen velger forslaget med ML-KEM. PPK vises som eget merke (senker «høst nå», teller ikke som hybrid) |
 | DNS | DNSSEC-algoritmer, DKIM-nøkkelstørrelse (vanlige selektorer) | – |
+| Observert trafikk (valgfritt) | Import av Zeek `ssl.log`/`ssh.log` – ingen pakker sendes | Andel klienter som faktisk forhandler hybrid |
 
 Proben trenger **ikke** OpenSSL 3.5 på verten; ClientHello bygges i Python.
 
@@ -44,20 +47,21 @@ cd /opt/pqc
 # 2. Konfigurer (.env committes aldri – den ligger bare på VM-en)
 sudo cp .env.example .env
 sudo chmod 600 .env
-sudo nano .env        # SCAN_ALLOW, DNS_SERVERS, PQ_USER/PQ_PASS
+sudo nano .env        # SCAN_ALLOW, DNS_SERVERS, PQ_USER/PQ_PASS (valgfritt: TLS_ENUM_GROUPS, TRAFFIC_MAX_MB, TRAFFIC_CLIENTS)
 
 # 3. Bygg og start
 sudo docker compose up -d --build
 sudo docker compose logs -f
+# «port is already allocated»: sett PQ_PORT=<ledig port> i .env og kjør up -d på nytt
 
 # 4. Test
 curl -u pq:<passord> http://localhost:8080/healthz
 ```
 
-Åpne `http://<vm>:8080`. Legg den gjerne bak eksisterende reverse proxy/TLS.
+Åpne `http://<vm>:8080` (eller porten i `PQ_PORT`). Legg den gjerne bak eksisterende reverse proxy/TLS.
 
 **Brannmur:** VM-en må nå målene på portene i de valgte profilene (standard: TCP 22/25/443/465/587/993/995/4443/8443/9443
-og UDP 500; flere med `iot`, `db`, `mgmt` osv. – se `PROFILES` i `app/scanner/engine.py`). Klientene trenger bare TCP 8080 inn.
+og UDP 500; flere med `iot`, `db`, `mgmt` osv. – se `PROFILES` i `app/scanner/engine.py`). Klientene trenger bare TCP 8080 (eller `PQ_PORT`) inn.
 
 Hvis skanneren ikke når nett fra docker-bridgen: sett `network_mode: host` i
 `docker-compose.yml` og fjern `ports`.
@@ -164,6 +168,18 @@ Forventet: `X25519MLKEM768` fra www.cloudflare.com og `mlkem768x25519-sha256` fr
 Skannepolicyen gjelder også selvtesten; i privat modus må `cloudflare.com` stå i `SCAN_ALLOW_DOMAINS`
 (kan fjernes igjen etterpå). Se på «utstedt av»: står det en intern proxy-CA, svarte proxyen og ikke målet.
 
+Har du ingen OpenSSH 10-server, kan du starte en midlertidig i Docker (Debian trixie har OpenSSH 10.0; ingen
+brukere kan logge inn). Vertens IP må ligge i `SCAN_ALLOW`:
+
+```bash
+sudo docker run -d --name ssh10 -p 2222:22 debian:trixie sh -c "apt-get update && apt-get install -y openssh-server && mkdir -p /run/sshd && /usr/sbin/sshd -D"
+sudo docker compose exec pqsjekk python -m app.selfcheck --ssh <vertens-ip>:2222
+sudo docker rm -f ssh10
+```
+
+Verifisert (issue #6) fra et hjemmenett uten TLS-proxy: Cloudflare -> `X25519MLKEM768` (utsteder WE1) og
+OpenSSH 10.0p2 -> `mlkem768x25519-sha256`.
+
 ### Tester
 
 ```bash
@@ -241,4 +257,6 @@ det er for virksomheter som følger NSAs CNSA-krav. Regler og forbehold: [docs/n
   simulert responder, ikke mot fysisk IOS XE 26.1. Verifiser første gang med
   `show crypto ikev2 sa detailed` på en boks med `pqc mlkem768`. Se testplanen i
   [`docs/testplan-ikev2-cisco.md`](docs/testplan-ikev2-cisco.md).
+- Zeek-importen er testet mot logger skrevet etter Zeeks dokumenterte format, ikke mot en ekte Zeek-installasjon.
+  Hybridgruppen kan stå som `X25519MLKEM768` eller `unknown-4588` i `curve` – begge gjenkjennes.
 - Kobling mot NSA-advisory PP-26-4956, CNSA 2.0 og NSM: [`docs/nsa-nsm-mapping.md`](docs/nsa-nsm-mapping.md).

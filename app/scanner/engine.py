@@ -221,11 +221,13 @@ def build_targets(text: str, profiles: list[str], extra_ports: str, discover: bo
 
     # allowlist/policy + dedup. Navn er allerede løst til IP; probene bruker IP-en,
     # så en DNS-endring mellom sjekk og probe (rebinding) gir ikke tilgang til andre adresser.
-    domains, mode = allow_domains(), scan_mode()
+    # Eget navn: «domains» over er domenene som ble oppgitt for oppdagelse (DNSSEC/DKIM-sjekk),
+    # ikke tillatelseslisten. Tidligere ble de blandet, så DNS-sjekken gikk mot SCAN_ALLOW_DOMAINS.
+    allow_doms, mode = allow_domains(), scan_mode()
     seen, final = set(), []
     for name, ip, pm, role, expl in hosts:
         try:
-            ok, why = check_target(name, ip, nets, domains, mode)
+            ok, why = check_target(name, ip, nets, allow_doms, mode)
         except ValueError:
             ok, why = False, "ugyldig adresse"
         if not ok:

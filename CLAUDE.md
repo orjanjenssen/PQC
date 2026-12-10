@@ -72,16 +72,18 @@ Testet i utviklingsmiljø:
   ServerHello med X25519MLKEM768, TLS 1.3, `kex_state=hybrid`; full API-skann -> score 9 (Lav), CSV ok.
   **Forbehold:** testmiljøets egress-gateway terminerer TLS (sertkjeden var utstedt av «Egress Gateway CA»),
   så svaret kom fra gatewayens TLS-stakk, ikke Cloudflare. Det bekrefter at ClientHello/ServerHello-parsing
-  fungerer mot en ekte hybrid-stakk, men må gjentas fra VM-en (`pytest -m network`).
+  fungerer mot en ekte hybrid-stakk. Gjentatt uten proxy, se neste punkt.
+- **Verifisert på ekte maskinvare (issue #6, NAS x86_64, Docker 28.1 / Compose v2.35, hjemmenett uten TLS-proxy):**
+  `python -m app.selfcheck` mot www.cloudflare.com:443 -> `kex_state=hybrid`, gruppe X25519MLKEM768, TLS 1.3,
+  sertifikat utstedt av WE1 (offentlig CA). `--ssh` mot OpenSSH_10.0p2 (Debian trixie-container) -> hybrid,
+  mlkem768x25519-sha256. Byggingen gikk uten `BUILD_CA_FILE`. Vertsport via `PQ_PORT` (8080 var opptatt).
 
 - Produksjonsimaget (python:3.13-slim / Debian trixie) har OpenSSL 3.5.9.
 - Demo-lab i container: 19 tjenester, score 48, hybrid via ekte OpenSSL 3.5, IKEv2 gr. 24-funn, PPK på rtr-branch02,
   TLS-gruppekartlegging og CNSA-merke, ingen konsollfeil.
 
 **Ikke testet:**
-- Direkte mot Cloudflare/OpenSSL 3.5+ uten mellomliggende TLS-proxy, og ekte IOS XE 26.1 med `pqc mlkem768`.
-- SSH mot ekte OpenSSH 10 (mlkem768x25519-sha256): Debian-/Ubuntu-arkivene var blokkert i utviklingsmiljøet.
-  Kjør `python -m app.selfcheck --ssh <host>` fra VM-en (issue #6).
+- Ekte IOS XE 26.1 med `pqc mlkem768` (TLS, SSH og IKEv2; issue #2/#3).
 - SMTP STARTTLS mot ekte e-postserver, DNSSEC/DKIM mot ekte soner.
 - Zeek-import mot logger fra en ekte Zeek-installasjon (testdata er skrevet etter Zeeks dokumenterte format).
   Spesielt: hvilket navn Zeek-versjonen gir hybridgruppen i `curve` (navn eller `unknown-4588` – begge håndteres).
@@ -91,7 +93,7 @@ Testet i utviklingsmiljø:
    ligger der fra før, og flett inn denne koden uten å overskrive eksisterende filer uten å spørre.
    Commit og push til standardgrenen.
 2. Kjør `docker build` og fiks eventuelle feil.
-3. Test mot en offentlig hybrid-server (f.eks. www.cloudflare.com:443) og OpenSSH 10 – forvent X25519MLKEM768 / mlkem768x25519-sha256.
+3. ~~Test mot en offentlig hybrid-server og OpenSSH 10~~ – gjort (#6): X25519MLKEM768 fra Cloudflare og mlkem768x25519-sha256 fra OpenSSH 10.0.
 4. ~~pytest-tester for parserne~~ – gjort: `tests/` (273 tester, lokale TCP/UDP-stubber og ekte lokale TLS-servere, STARTTLS, policy, ITSM, i18n). `pytest -m network` for ekte servere.
 5. Verifiser IKEv2-proben mot en IOS XE 26.1-ruter med `pqc mlkem768 optional`, sammenlign med `show crypto ikev2 sa detailed`.
    Testplan: `docs/testplan-ikev2-cisco.md` (T01–T20, rutere og svitsjer).
