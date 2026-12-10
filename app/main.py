@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import i18n, itsm, register
+from . import i18n, itsm, register, traffic
 from .scanner import engine, scoring
 
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
@@ -58,6 +58,8 @@ with db() as c:
     c.execute("""CREATE TABLE IF NOT EXISTS mitigations (
         svc TEXT PRIMARY KEY, reason TEXT, path TEXT, measures TEXT, measures_note TEXT, milestone TEXT,
         updated TEXT)""")
+    # Observert trafikk fra Zeek (issue #11): bare aggregater per skann, aldri rålinjer
+    c.execute("CREATE TABLE IF NOT EXISTS traffic (scan_id TEXT PRIMARY KEY, summary TEXT, updated TEXT)")
 
 
 @app.middleware("http")
@@ -158,10 +160,22 @@ def _load(sid: str) -> dict:
     return d
 
 
+def _traffic_summary(sid: str) -> dict | None:
+    with db() as c:
+        r = c.execute("SELECT summary FROM traffic WHERE scan_id=?", (sid,)).fetchone()
+    return json.loads(r["summary"]) if r else None
+
+
 def _localize(d: dict, lang: str) -> dict:
-    """Regner analysen på nytt fra rådata når ønsket språk avviker fra det som er lagret."""
+    """Regner analysen på nytt fra rådata når ønsket språk avviker fra det som er lagret,
+    eller når observert trafikk (Zeek) er importert for skannet."""
     res = d.get("result")
-    if not res or (res.get("analysis") or {}).get("lang", i18n.REFERENCE) == lang:
+    summary = _traffic_summary(d["id"]) if res else None
+    if summary:
+        res = copy.deepcopy(res)
+        traffic.attach(res, summary)
+        d["result"] = res
+    elif not res or (res.get("analysis") or {}).get("lang", i18n.REFERENCE) == lang:
         return d
     raw = copy.deepcopy({k: v for k, v in res.items() if k != "analysis"})
     try:
@@ -207,6 +221,7 @@ def get_scan(sid: str, lang: str | None = None):
 def delete_scan(sid: str):
     with db() as c:
         c.execute("DELETE FROM scans WHERE id=? AND status NOT IN ('queued','running')", (sid,))
+        c.execute("DELETE FROM traffic WHERE scan_id NOT IN (SELECT id FROM scans)")
     return {"ok": True}
 
 
@@ -331,6 +346,38 @@ def export_poam(sid: str, lang: str | None = None, format: str = "csv", system: 
     if sys_id not in itsm.SYSTEMS:
         raise HTTPException(400, "ukjent system")
     return PlainTextResponse(register.poam_text(d["result"], d["name"], sys_id, lg))
+
+
+# ------------------------------------------------------------ observert trafikk (#11)
+@app.post("/api/scans/{sid}/traffic")
+async def import_traffic(sid: str, request: Request, lang: str | None = None):
+    """Rå Zeek ssl.log/ssh.log (TSV eller JSON, ev. gzip) i forespørselens kropp. Flere filer legges sammen."""
+    lg = _lang(lang)
+    d = _load(sid)
+    if d["status"] != "done":
+        raise HTTPException(409, "Skanningen er ikke ferdig")
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf += chunk
+        if len(buf) > traffic.MAX_BYTES:
+            raise HTTPException(413, i18n.section(lg, "report")["traffic"]["err_too_large"])
+    try:
+        summary = traffic.summarize(bytes(buf), _traffic_summary(sid))
+    except traffic.TrafficError as e:
+        raise HTTPException(400, i18n.section(lg, "report")["traffic"].get(f"err_{e}", str(e)))
+    with db() as c:
+        c.execute("REPLACE INTO traffic (scan_id, summary, updated) VALUES (?,?,?)",
+                  (sid, json.dumps(summary), datetime.now(timezone.utc).isoformat()))
+    return {"ok": True, "added": summary["last_added"], "files": summary["files"], "records": summary["records"],
+            "skipped": summary["skipped"],
+            "servers": len(summary["servers"])}
+
+
+@app.delete("/api/scans/{sid}/traffic")
+def delete_traffic(sid: str):
+    with db() as c:
+        c.execute("DELETE FROM traffic WHERE scan_id=?", (sid,))
+    return {"ok": True}
 
 
 @app.get("/api/itsm")

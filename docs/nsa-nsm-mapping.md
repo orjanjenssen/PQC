@@ -13,7 +13,7 @@ Dokumentet viser hva PQ-sjekk dekker i dag og hvilke issues som tetter hullene.
 | 3 | **PQC-CA-er og tillitsankre.** Røtter på RSA-3072 eller P-384 | Sertifikatkjede leses; RSA < 2048 og selvsignert flagges; ML-DSA gjenkjennes | RSA < 3072 / ikke-P-384 som CNSA-avvik: #7 |
 | 4 | **Bytt sertifikater, PKI og kodesignering** | Sertifikatnøkkel, hash, levetid og utløp per tjeneste | Kodesignering er utenfor nettskanning (seksjon 07) |
 | 5 | **Oppdater programvare og fastvare** for PQC; konfigurer til godkjent profil og ikke behold ikke-PQC-standarder | Funn med Cisco-CLI; leverandørgjenkjenning; tiltaksplan 30/90/365 | Krav om «required» i stedet for «optional»: står i 365-dagersplanen. CNSA-profil: #7 |
-| 6 | **Ikke-oppgraderbare systemer:** mitigeringsplan (POA&M), isolering, live deteksjon av svak krypto | Tjenester merkes «kan ikke utbedres nå» med begrunnelse, vei videre, kompenserende tiltak og milepæl; POA&M som CSV og tekst i valgt saksystemformat (#10) | Live trafikk: #11 (diskusjon) |
+| 6 | **Ikke-oppgraderbare systemer:** mitigeringsplan (POA&M), isolering, live deteksjon av svak krypto | Tjenester merkes «kan ikke utbedres nå» med begrunnelse, vei videre, kompenserende tiltak og milepæl; POA&M som CSV og tekst i valgt saksystemformat (#10) | Observert trafikk via import av Zeek ssl.log/ssh.log (#11). Passiv sensor på SPAN-port er ikke laget |
 
 ### CNSA 2.0 og CNSA 1.0 (vedlegg i advisoryen)
 

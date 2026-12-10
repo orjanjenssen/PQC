@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+from pathlib import Path
 import warnings
 
 import paramiko
@@ -370,6 +371,20 @@ def seed(base="http://127.0.0.1:8080", wait=120):
     r = call("/api/scans", {"name": SCAN_NAME, "targets": "\n".join(fqdn(h) for h in HOSTS),
                             "profiles": PROFILES, "extra_ports": "", "discover": False})
     print(f"demo: skann startet /scan/{r['id']}", flush=True)
+    # Observert trafikk (#11): importer eksempel-Zeek-logger når skannet er ferdig
+    for _ in range(wait * 2):
+        time.sleep(1)
+        if call(f"/api/scans/{r['id']}").get("status") in ("done", "failed"):
+            break
+    for name in ("ssl.log", "ssh.log"):
+        try:
+            data = (Path(__file__).parent / "zeek" / name).read_bytes()
+            req = urllib.request.Request(f"{base}/api/scans/{r['id']}/traffic", data=data, method="POST",
+                                         headers={**hdr, "Content-Type": "application/octet-stream"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                print(f"demo: importerte {name}: {json.load(resp)['added']} poster", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"demo: import av {name} feilet: {e}", flush=True)
 
 
 def hosts_lines():

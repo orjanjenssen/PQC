@@ -285,7 +285,34 @@
     "plan.flagged": "{n} flaggede systemer",
     "plan.deferred": "{n} med unntak",
     "plan.flagged1": "1 flagget system",
-    "reg.count": "{n} verter, {f} flagget"
+    "reg.count": "{n} verter, {f} flagget",
+    "tr.title": "Observert trafikk (Zeek)",
+    "tr.sub": "Valgfritt: last opp ssl.log og/eller ssh.log (Zeek TSV eller JSON, også .gz) for å se hva klientene faktisk forhandler mot tjenestene i skannet. Bare aggregater lagres. Påvirker ikke scoren.",
+    "tr.upload": "Importer",
+    "tr.delete": "Fjern trafikkdata",
+    "tr.none": "Ingen trafikkdata importert for dette skannet.",
+    "tr.stats": "{r} forbindelser fra {f} filer · tjenester i skannet med trafikk: {m} · servere bare i loggene: {u}",
+    "tr.period": "Periode",
+    "tr.skipped": "{n} linjer hoppet over",
+    "tr.overflow": "{n} poster utover servergrensen",
+    "tr.clients": "Klientadresser lagres som: {m}",
+    "tr.mode.prefix": "nettprefiks (/24, /64)",
+    "tr.mode.full": "full IP",
+    "tr.mode.none": "lagres ikke",
+    "tr.unmatched": "Servere i trafikken som ikke er i skannet",
+    "tr.server": "Server",
+    "tr.conns": "Forbindelser",
+    "tr.ok": "Importert: {r} poster",
+    "tr.err": "Import feilet",
+    "tr.busy": "Importerer …",
+    "tr.hybrid": "Hybrid",
+    "tr.classical": "Klassisk",
+    "tr.unknown": "Ukjent",
+    "d.traffic": "Observert trafikk",
+    "d.traffic.v": "{n} forbindelser: {h} hybrid, {c} klassisk",
+    "d.tgroups": "Forhandlede grupper",
+    "d.tclients": "Klientnett med klassisk",
+    "tag.traffic": "{p} % hybrid i trafikk"
   },
   "report": {
     "dim": {
@@ -447,6 +474,11 @@
       },
       "poam_title": "Mitigeringsplan (POA&M) – {name}",
       "poam_empty": "Ingen tjenester er merket «kan ikke utbedres nå»."
+    },
+    "traffic": {
+      "err_too_large": "Filen er for stor (se TRAFFIC_MAX_MB).",
+      "err_no_records": "Fant ingen ssl.log- eller ssh.log-poster i filen (Zeek TSV eller JSON).",
+      "err_too_many_lines": "Filen har for mange linjer."
     }
   },
   "findings": {
@@ -584,6 +616,16 @@
       "title": "IKEv2 med post-kvante forhåndsdelt nøkkel (PPK)",
       "detail": "Responderen svarte USE_PPK (RFC 8784). PPK blandes inn i nøkkelmaterialet, så trafikken er beskyttet mot «høst nå, dekrypter senere» selv om DH-gruppen er klassisk. Proben kan ikke se om PPK er påkrevd eller valgfri; er den valgfri, kan peerer uten PPK fortsatt koble til klassisk.",
       "fix": "Bruk «required» for alle peerer som støtter PPK, sørg for minst 256 bit tilfeldig PPK per peer, og planlegg overgang til ML-KEM (RFC 9370) der plattformen støtter det."
+    },
+    "traffic_classical_on_hybrid": {
+      "title": "Klienter forhandler klassisk mot tjenester som kan hybrid (observert trafikk)",
+      "detail": "Skanningen viser at tjenesten støtter hybrid PQ, men Zeek-loggene viser forbindelser med klassisk nøkkelutveksling. Klientene (nettlesere, agenter, integrasjoner, eldre OpenSSL/OpenSSH) mangler PQ-støtte eller har den slått av.",
+      "fix": "Finn klientene i detaljraden (klientnett med klassisk), og oppdater dem til versjoner med ML-KEM (f.eks. OpenSSL 3.5+, OpenSSH 10+, oppdaterte nettlesere). Vurder «required» på tjenesten når andelen klassisk er null."
+    },
+    "traffic_legacy": {
+      "title": "TLS 1.0/1.1 eller SSLv3 er i faktisk bruk (observert trafikk)",
+      "detail": "Zeek-loggene viser forbindelser med utdaterte protokollversjoner mot disse tjenestene. Å skru dem av vil bryte disse klientene.",
+      "fix": "Identifiser klientene fra loggene, oppgrader eller erstatt dem, og skru deretter av TLS 1.0/1.1 på tjenesten."
     }
   },
   "itsm": {

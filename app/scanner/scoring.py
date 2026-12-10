@@ -128,6 +128,12 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
                 issues["ike_no_intermediate"].append(sid)
             if s.get("ppk"):
                 issues["ike_ppk"].append(sid)
+        tr = s.get("traffic")  # observert trafikk fra Zeek (#11): egne funn, påvirker ikke score
+        if tr:
+            if st in ("hybrid", "pq") and tr["classical"]:
+                issues["traffic_classical_on_hybrid"].append(sid)
+            if tr["legacy"]:
+                issues["traffic_legacy"].append(sid)
         if s.get("hybrid_not_preferred"):
             issues["hybrid_not_preferred"].append(sid)  # info om rekkefølge, påvirker ikke score
         if st == "draft":

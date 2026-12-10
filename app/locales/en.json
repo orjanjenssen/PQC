@@ -285,7 +285,34 @@
     "plan.flagged": "{n} flagged systems",
     "plan.deferred": "{n} with exception",
     "plan.flagged1": "1 flagged system",
-    "reg.count": "{n} hosts, {f} flagged"
+    "reg.count": "{n} hosts, {f} flagged",
+    "tr.title": "Observed traffic (Zeek)",
+    "tr.sub": "Optional: upload ssl.log and/or ssh.log (Zeek TSV or JSON, also .gz) to see what clients actually negotiate with the services in the scan. Only aggregates are stored. Does not affect the score.",
+    "tr.upload": "Import",
+    "tr.delete": "Remove traffic data",
+    "tr.none": "No traffic data imported for this scan.",
+    "tr.stats": "{r} connections from {f} files · services in the scan with traffic: {m} · servers only in the logs: {u}",
+    "tr.period": "Period",
+    "tr.skipped": "{n} lines skipped",
+    "tr.overflow": "{n} records beyond the server limit",
+    "tr.clients": "Client addresses stored as: {m}",
+    "tr.mode.prefix": "network prefix (/24, /64)",
+    "tr.mode.full": "full IP",
+    "tr.mode.none": "not stored",
+    "tr.unmatched": "Servers in the traffic that are not in the scan",
+    "tr.server": "Server",
+    "tr.conns": "Connections",
+    "tr.ok": "Imported: {r} records",
+    "tr.err": "Import failed",
+    "tr.busy": "Importing …",
+    "tr.hybrid": "Hybrid",
+    "tr.classical": "Classical",
+    "tr.unknown": "Unknown",
+    "d.traffic": "Observed traffic",
+    "d.traffic.v": "{n} connections: {h} hybrid, {c} classical",
+    "d.tgroups": "Negotiated groups",
+    "d.tclients": "Client networks with classical",
+    "tag.traffic": "{p} % hybrid in traffic"
   },
   "report": {
     "dim": {
@@ -447,6 +474,11 @@
       },
       "poam_title": "Mitigation plan (POA&M) – {name}",
       "poam_empty": "No services are marked «cannot be remediated now»."
+    },
+    "traffic": {
+      "err_too_large": "The file is too large (see TRAFFIC_MAX_MB).",
+      "err_no_records": "No ssl.log or ssh.log records found in the file (Zeek TSV or JSON).",
+      "err_too_many_lines": "The file has too many lines."
     }
   },
   "findings": {
@@ -584,6 +616,16 @@
       "title": "IKEv2 with a post-quantum preshared key (PPK)",
       "detail": "The responder answered USE_PPK (RFC 8784). The PPK is mixed into the key material, so the traffic is protected against harvest now, decrypt later even though the DH group is classical. The probe cannot see whether the PPK is required or optional; if optional, peers without a PPK can still connect classically.",
       "fix": "Use «required» for all peers that support PPK, use at least 256 random bits of PPK per peer, and plan the move to ML-KEM (RFC 9370) where the platform supports it."
+    },
+    "traffic_classical_on_hybrid": {
+      "title": "Clients negotiate classical key exchange with services that support hybrid (observed traffic)",
+      "detail": "The scan shows that the service supports hybrid PQ, but the Zeek logs show connections with classical key exchange. The clients (browsers, agents, integrations, older OpenSSL/OpenSSH) lack PQ support or have it disabled.",
+      "fix": "Find the clients in the detail row (client networks with classical), and upgrade them to versions with ML-KEM (e.g. OpenSSL 3.5+, OpenSSH 10+, current browsers). Consider «required» on the service once the classical share is zero."
+    },
+    "traffic_legacy": {
+      "title": "TLS 1.0/1.1 or SSLv3 in actual use (observed traffic)",
+      "detail": "The Zeek logs show connections with obsolete protocol versions to these services. Disabling them will break these clients.",
+      "fix": "Identify the clients from the logs, upgrade or replace them, then disable TLS 1.0/1.1 on the service."
     }
   },
   "itsm": {
