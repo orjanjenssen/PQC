@@ -48,6 +48,8 @@
     "prof.file": "FTP/FTPS",
     "kind.vuln": "Current vulnerability",
     "tag.nemesiis": "NemesIIS?",
+    "d.hellorej": "Probe",
+    "d.hellorej.v": "The custom ClientHello was rejected (strict TLS stack, e.g. Schannel/IIS). A classical handshake via the standard library succeeded, so the server is classified as classical. Hybrid PQ could not be tested from outside – verify locally whether the stack supports TLS 1.3 with X25519MLKEM768.",
     "d.nemesiis": "NemesIIS (CVE-2026-142748)",
     "d.nemesiis.aspnet": "Classic ASP.NET confirmed from header – in scope for CVE-2026-142748. Verify the 8 Dec 2026 .NET update is installed and the server restarted. Patch level is not visible from the network.",
     "d.nemesiis.iis": "IIS detected (Server header). May be classic ASP.NET (affected), ASP.NET Core (not affected) or static. Verify the .NET version and patch locally.",

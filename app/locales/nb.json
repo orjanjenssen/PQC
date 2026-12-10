@@ -48,6 +48,8 @@
     "prof.file": "FTP/FTPS",
     "kind.vuln": "Aktuell sårbarhet",
     "tag.nemesiis": "NemesIIS?",
+    "d.hellorej": "Probe",
+    "d.hellorej.v": "Egenbygd ClientHello ble avvist (streng TLS-stakk, f.eks. Schannel/IIS). Klassisk håndtrykk via standardbiblioteket lyktes, så serveren er klassifisert som klassisk. Hybrid PQ kunne ikke testes utenfra – verifiser lokalt om stakken støtter TLS 1.3 med X25519MLKEM768.",
     "d.nemesiis": "NemesIIS (CVE-2026-142748)",
     "d.nemesiis.aspnet": "Klassisk ASP.NET bekreftet fra header – i omfang for CVE-2026-142748. Verifiser at .NET-oppdateringen fra 8.12.2026 er installert og at serveren er startet på nytt. Patchenivå sees ikke fra nettet.",
     "d.nemesiis.iis": "IIS oppdaget (Server-header). Kan være klassisk ASP.NET (berørt), ASP.NET Core (ikke berørt) eller statisk. Verifiser .NET-versjon og patch lokalt.",

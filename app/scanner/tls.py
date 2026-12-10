@@ -39,6 +39,8 @@ PURE_PQ_GROUPS = {0x0200, 0x0201, 0x0202}
 DRAFT_GROUPS = {0x6399}
 
 VERSIONS = {0x0300: "SSLv3", 0x0301: "TLS 1.0", 0x0302: "TLS 1.1", 0x0303: "TLS 1.2", 0x0304: "TLS 1.3"}
+# Navn fra Python ssl (ss.version()) -> våre versjonsetiketter
+VERSIONS_STD = {"SSLv3": "SSLv3", "TLSv1": "TLS 1.0", "TLSv1.1": "TLS 1.1", "TLSv1.2": "TLS 1.2", "TLSv1.3": "TLS 1.3"}
 
 CIPHERS_13 = [0x1301, 0x1302, 0x1303]
 CIPHERS_LEGACY = [
@@ -587,6 +589,22 @@ def scan_tls(host, port, sni=None, timeout=6.0, starttls=None, enum_groups=False
         r["errors"].append(f"sertifikat: {e.__class__.__name__}: {e}")
         if tls12_info and tls12_info.get("certs"):
             r["chain"] = [describe_cert(c) for c in tls12_info["certs"][:6]]
+
+    # 4b) Egenbygd ClientHello kan bli avvist av strenge stakker (f.eks. Schannel/IIS gir alert 50,
+    # decode_error, på ukjente extensions), mens standardbibliotekets klassiske håndtrykk i fetch_chain
+    # lyktes. Da SVARTE serveren – den er klassisk, ikke «uverifiserbar». Speil forhandlet versjon.
+    nv = r.get("negotiated_version")
+    if nv and nv in VERSIONS_STD:
+        r["versions"][VERSIONS_STD[nv]] = True
+    if "kex_state" not in r and nv:
+        r["kex_state"] = "classical"
+        r["kex_group"] = None
+        if r.get("negotiated_cipher"):
+            r["tls12_cipher"] = r["negotiated_cipher"]
+        r["hello_rejected"] = True
+        r["errors"].append(
+            f"egenbygd ClientHello avvist; klassisk håndtrykk via standardbiblioteket lyktes "
+            f"({nv} {r.get('negotiated_cipher') or ''}). Hybrid PQ kunne ikke testes mot denne serveren.")
 
     # 5) kartlegg alle grupper (valgfritt, issue #8)
     if enum_groups and (r["versions"].get("TLS 1.3") or r["versions"].get("TLS 1.2")):

@@ -517,6 +517,7 @@ function detailHtml(s) {
     kv(t("d.accepted", { v: esc(v) }), gs.length ? gs.map(g => `<span class="tag" style="border-color:${/MLKEM|Kyber/.test(g) ? "var(--hybrid)" : "var(--classical)"}">${esc(g)}</span>`).join(" ") : t("d.none"))).join("");
   if (s.hybrid_not_preferred) h += kv(t("d.notpref"), `<span class="err">${t("d.notpref.v")}</span>`);
   if (s.negotiated_cipher) h += kv(t("d.negotiated"), esc(`${s.negotiated_version} ${s.negotiated_cipher}`));
+  if (s.hello_rejected) h += kv(t("d.hellorej"), `<span class="hint">${t("d.hellorej.v")}</span>`);
   if (s.server_header) h += kv(t("d.server"), esc(s.server_header));
   if (s.x_powered_by || s.x_aspnet_version) h += kv("ASP.NET", `<span class="mono">${esc([s.x_powered_by, s.x_aspnet_version && ("X-AspNet-Version: " + s.x_aspnet_version)].filter(Boolean).join(" · "))}</span>`);
   if (s.nemesiis) h += kv(t("d.nemesiis"), `<span class="err">${t(s.nemesiis === "aspnet" ? "d.nemesiis.aspnet" : "d.nemesiis.iis")}</span>`);
