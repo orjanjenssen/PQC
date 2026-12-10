@@ -116,6 +116,12 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
     ]),
     "traffic_classical_on_hybrid": ("transition", "low", 90, []),
     "traffic_legacy": ("info", "medium", 30, []),
+    "no_tls": ("vuln", "high", 30, [
+        ("vsftpd", "ssl_enable=YES\nforce_local_logins_ssl=YES\nforce_local_data_ssl=YES\nssl_tlsv1_2=YES\nssl_sslv3=NO\nrsa_cert_file=/etc/ssl/certs/ftp.pem\nrsa_private_key_file=/etc/ssl/private/ftp.key"),
+        ("MySQL / MariaDB (my.cnf)", "[mysqld]\nrequire_secure_transport = ON\ntls_version = TLSv1.2,TLSv1.3\nssl_cert = /etc/mysql/server-cert.pem\nssl_key  = /etc/mysql/server-key.pem"),
+        ("PostgreSQL (postgresql.conf + pg_hba.conf)", "ssl = on\nssl_min_protocol_version = 'TLSv1.2'\n# pg_hba.conf: bruk «hostssl» i stedet for «host»"),
+        ("Postfix (main.cf)", "smtpd_tls_security_level = may\nsmtpd_tls_cert_file = /etc/ssl/certs/mail.pem\nsmtpd_tls_key_file = /etc/ssl/private/mail.key\nsmtpd_tls_mandatory_protocols = >=TLSv1.2"),
+    ]),
     "expiring": ("info", "low", 30, []),
     "unverifiable": ("info", "low", 90, []),
     "hybrid_ok": ("good", "low", 365, []),

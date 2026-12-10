@@ -6,6 +6,10 @@ import socket
 import struct
 
 
+class NoTLS(ConnectionError):
+    """Tjenesten svarte i sin egen protokoll, men tilbyr eller godtar ikke TLS (klartekst)."""
+
+
 def is_ip(host: str) -> bool:
     try:
         ipaddress.ip_address(host.strip("[]"))
@@ -61,11 +65,11 @@ def smtp_starttls(sock: socket.socket, host: str = "") -> str:
     sock.sendall(b"EHLO pqsjekk.local\r\n")
     ehlo = _smtp_read(sock)
     if "STARTTLS" not in ehlo.upper():
-        raise ConnectionError("serveren tilbyr ikke STARTTLS")
+        raise NoTLS("serveren tilbyr ikke STARTTLS")
     sock.sendall(b"STARTTLS\r\n")
     resp = _smtp_read(sock)
     if not resp.startswith("220"):
-        raise ConnectionError(f"STARTTLS avvist: {resp[:60]}")
+        raise NoTLS(f"STARTTLS avvist: {resp[:60]}")
     return banner.splitlines()[0][4:] if banner else ""
 
 
@@ -95,7 +99,7 @@ def imap_starttls(sock, host=""):
         if line.startswith("a1 "):
             if line.startswith("a1 OK"):
                 return g
-            raise ConnectionError(f"STARTTLS avvist: {line[:60]}")
+            raise NoTLS(f"STARTTLS avvist: {line[:60]}")
         if not line:
             break
     raise ConnectionError("ingen svar på IMAP STARTTLS")
@@ -108,7 +112,7 @@ def pop3_starttls(sock, host=""):
     sock.sendall(b"STLS\r\n")
     r = _line(sock)
     if not r.startswith("+OK"):
-        raise ConnectionError(f"STLS avvist: {r[:60]}")
+        raise NoTLS(f"STLS avvist: {r[:60]}")
     return g
 
 
@@ -119,7 +123,7 @@ def ftp_starttls(sock, host=""):
     sock.sendall(b"AUTH TLS\r\n")
     r = _smtp_read(sock)
     if not r.startswith("234"):
-        raise ConnectionError(f"AUTH TLS avvist: {r[:60]}")
+        raise NoTLS(f"AUTH TLS avvist: {r[:60]}")
     return g
 
 
@@ -147,7 +151,7 @@ def ldap_starttls(sock, host=""):
         raise ConnectionError("LDAP: ikke et ExtendedResponse")
     code = body[j + 2]
     if code != 0:
-        raise ConnectionError(f"LDAP StartTLS avvist (resultCode {code})")
+        raise NoTLS(f"LDAP StartTLS avvist (resultCode {code})")
     return "LDAP"
 
 
@@ -164,7 +168,7 @@ def xmpp_starttls(sock, host=""):
         if len(buf) > 65536:
             raise ConnectionError("XMPP: for stort svar")
     if b"urn:ietf:params:xml:ns:xmpp-tls" not in buf:
-        raise ConnectionError("XMPP-serveren tilbyr ikke STARTTLS")
+        raise NoTLS("XMPP-serveren tilbyr ikke STARTTLS")
     sock.sendall(b"<starttls xmlns='urn:ietf:params:xml:ns:xmpp-tls'/>")
     r = b""
     while b">" not in r:
@@ -173,7 +177,7 @@ def xmpp_starttls(sock, host=""):
             break
         r += c
     if b"<proceed" not in r:
-        raise ConnectionError("XMPP STARTTLS avvist")
+        raise NoTLS("XMPP STARTTLS avvist")
     return "XMPP"
 
 
@@ -181,7 +185,7 @@ def postgres_starttls(sock, host=""):
     sock.sendall(struct.pack(">II", 8, 80877103))  # SSLRequest
     r = recv_exact(sock, 1)
     if r != b"S":
-        raise ConnectionError("PostgreSQL tilbyr ikke TLS (svarte 'N')")
+        raise NoTLS("PostgreSQL tilbyr ikke TLS (svarte 'N')")
     return "PostgreSQL"
 
 
@@ -200,7 +204,7 @@ def mysql_starttls(sock, host=""):
     o = end + 1 + 4 + 8 + 1
     caps = struct.unpack_from("<H", pkt, o)[0]
     if not caps & 0x0800:  # CLIENT_SSL
-        raise ConnectionError("MySQL-serveren tilbyr ikke TLS")
+        raise NoTLS("MySQL-serveren tilbyr ikke TLS")
     flags = 0x0800 | 0x0200 | 0x8000  # SSL | PROTOCOL_41 | SECURE_CONNECTION
     payload = struct.pack("<IIB", flags, 16 * 1024 * 1024, 33) + b"\x00" * 23
     sock.sendall(len(payload).to_bytes(3, "little") + b"\x01" + payload)
@@ -225,7 +229,7 @@ def rdp_starttls(sock, host=""):
             raise ConnectionError(f"RDP: forhandling feilet (kode {struct.unpack_from('<I', body, 11)[0]})")
         proto = struct.unpack_from("<I", body, 11)[0]
         if typ == 0x02 and proto == 0:
-            raise ConnectionError("RDP: serveren valgte standard RDP-sikkerhet uten TLS")
+            raise NoTLS("RDP: serveren valgte standard RDP-sikkerhet uten TLS")
     return "RDP"
 
 

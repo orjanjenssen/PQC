@@ -156,3 +156,35 @@ def test_extra_ports_with_probe():
     p = engine.parse_extra_ports("15432/postgres, 1389/ldap, 8080, 2222")
     assert p[15432] == ("postgres", "db") and p[1389] == ("ldap", "ldaps")
     assert p[8080] == ("tls", "web") and p[2222] == ("ssh", "ssh")
+
+
+def _ftp_no_tls(c, cap):
+    c.sendall(b"220 ready\r\n")
+    try:
+        while True:
+            readline(c)
+            c.sendall(b"502 Unknown command received.\r\n")
+    except Exception:
+        pass
+
+
+def test_no_tls_is_cleartext_finding_not_silent():
+    """Tjeneste som svarer uten TLS (FTP 502 på AUTH TLS, MySQL uten CLIENT_SSL) skal bli
+    funnet «no_tls», ikke «svarte ikke på probe» (feil funnet på NAS-test)."""
+    from app.scanner import scoring
+    with TCPStub(_ftp_no_tls) as s:
+        r_ftp = tls.scan_tls("127.0.0.1", s.port, timeout=3, starttls="ftp")
+    with TCPStub(lambda c, cap: c.sendall(mysql_greeting(0x0200 | 0x8000))) as s:
+        r_my = tls.scan_tls("127.0.0.1", s.port, timeout=3, starttls="mysql")
+    for r in (r_ftp, r_my):
+        assert r["kex_state"] == "unverifiable" and r["no_tls"], r
+    assert "AUTH TLS avvist" in r_ftp["no_tls"]
+    svcs = []
+    for i, (r, port, ch) in enumerate(((r_ftp, 21, "file"), (r_my, 3306, "db")), 1):
+        svcs.append({**r, "id": f"S{i:03d}", "host": "10.0.0.9", "ip": "10.0.0.9", "port": port,
+                     "probe": "tls", "channel": ch, "transport": "tcp"})
+    a = scoring.analyze({"services": svcs, "domain_info": {}}, lang="nb")
+    keys = {f["key"]: f for f in a["findings"]}
+    assert "no_tls" in keys and keys["no_tls"]["kind"] == "vuln" and keys["no_tls"]["count"] == 2
+    assert "unverifiable" not in keys
+    assert not any("svarte ikke" in u["area"] for u in a["unverifiable"])

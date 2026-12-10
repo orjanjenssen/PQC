@@ -24,7 +24,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives.asymmetric import ec, ed448, ed25519, rsa, dsa, x25519
 from cryptography.hazmat.primitives import serialization
 
-from .util import STARTTLS, connect, is_ip, recv_exact, u16, u24
+from .util import STARTTLS, NoTLS, connect, is_ip, recv_exact, u16, u24
 
 GROUP_NAMES = {
     0x0017: "secp256r1", 0x0018: "secp384r1", 0x0019: "secp521r1",
@@ -528,6 +528,12 @@ def scan_tls(host, port, sni=None, timeout=6.0, starttls=None, enum_groups=False
         # Gruppen leses da fra ServerKeyExchange i versjonsprobene (steg 3).
     except TLSAlert as e:
         r["errors"].append(f"hybrid-probe: alert {e.desc}")
+    except NoTLS as e:
+        # Tjenesten svarte, men uten TLS: klartekst. Resten av probene ville gi samme svar.
+        r["errors"].append(f"hybrid-probe: {e}")
+        r["no_tls"] = str(e)[:120]
+        r["kex_state"] = "unverifiable"
+        return r
     except Exception as e:  # noqa: BLE001
         r["errors"].append(f"hybrid-probe: {e.__class__.__name__}: {e}")
 

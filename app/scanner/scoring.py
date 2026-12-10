@@ -138,7 +138,10 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
             issues["hybrid_not_preferred"].append(sid)  # info om rekkefølge, påvirker ikke score
         if st == "draft":
             issues["draft_kyber"].append(sid)
-        if st == "unverifiable":
+        if s.get("no_tls"):
+            # Svarte i egen protokoll, men uten TLS: alt går i klartekst (verre enn klassisk nøkkelutveksling)
+            h.append(80); issues["no_tls"].append(sid)
+        elif st == "unverifiable":
             issues["unverifiable"].append(sid)
         elif st in ("hybrid", "pq"):
             issues["hybrid_ok"].append(sid)
@@ -146,7 +149,7 @@ def analyze(scan: dict, scan_date: date | None = None, lang: str = "nb") -> dict
             issues["no_hybrid_high" if s["channel"] != "web" else "no_hybrid_web"].append(sid)
 
         hygiene = max(h)
-        hndl = KEX_RISK.get(st, 60)
+        hndl = 100 if s.get("no_tls") else KEX_RISK.get(st, 60)
         if s.get("ppk"):
             # RFC 8784: PPK blandes inn i nøkkelmaterialet og beskytter mot «høst nå» selv med klassisk DH.
             # Ikke 0: PPK er ofte «optional», og da kan peerer uten PPK fortsatt koble til klassisk.
@@ -330,7 +333,8 @@ def plan(findings, today: date, lang: str = "nb") -> list[dict]:
 
 def unverifiable(services, dinfo, lang: str = "nb") -> list[dict]:
     items = [dict(x) for x in _l(lang).get("unverifiable", [])]
-    silent = [f'{s["host"]}:{s["port"]}' for s in services if s.get("kex_state") == "unverifiable"]
+    silent = [f'{s["host"]}:{s["port"]}' for s in services
+              if s.get("kex_state") == "unverifiable" and not s.get("no_tls")]
     if silent:
         area = _l(lang).get("silent", "{n}").replace("{n}", str(len(silent)))
         items.insert(0, {"area": area, "how": ", ".join(silent[:12])})

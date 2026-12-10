@@ -157,3 +157,18 @@ def test_missing_hostkey_reason_is_reported():
     assert r["kex_state"] == "hybrid"
     assert r["hostkeys"] == []
     assert any(e.startswith("vertsnøkkel") for e in r["errors"])
+
+
+def test_hostkey_stops_after_refused_connection():
+    """Lukker serveren forbindelsen før banner, skal proben stoppe etter første forsøk (ikke hamre)."""
+    calls = []
+
+    def h(conn, cap):
+        calls.append(1)
+        conn.close()
+
+    with TCPStub(h) as s:
+        errs = []
+        assert ssh.hostkey_details("127.0.0.1", s.port, timeout=2, errors=errs) == []
+    assert len(calls) == 1
+    assert len(errs) == 1 and "lukket nye forbindelser" in errs[0]

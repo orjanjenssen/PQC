@@ -251,6 +251,7 @@
     "d.ppk": "PPK (RFC 8784)",
     "d.ppk.v": "supported – quantum-safe against harvest now (assuming a strong, secret PPK)",
     "tag.ppk": "PPK",
+    "tag.notls": "No encryption",
     "reg.title": "System register – owner and criticality",
     "reg.sub": "Fields the scanner cannot see (NSA step 1). Stored per host and kept across new scans. Flagged systems (high/critical, long-term protection or internet-exposed) come first in the action plan. Does not affect the score.",
     "reg.host": "Host",
@@ -591,6 +592,11 @@
       "title": "Certificate expires within 30 days",
       "detail": "",
       "fix": "Renew in time."
+    },
+    "no_tls": {
+      "title": "Service answers without encryption (no TLS)",
+      "detail": "The service answered in its own protocol but does not offer or accept TLS (e.g. FTP without AUTH TLS, MySQL without SSL, SMTP without STARTTLS). User names, passwords and data travel in cleartext and can be read by anyone on the path – today, not only with a future quantum computer.",
+      "fix": "Enable and require TLS (at least 1.2, preferably 1.3), or switch to an encrypted protocol (SFTP/FTPS, database connections with TLS). Disable the service if it is not used."
     },
     "unverifiable": {
       "title": "Services that could not be verified",

@@ -251,6 +251,7 @@
     "d.ppk": "PPK (RFC 8784)",
     "d.ppk.v": "støttet – kvantesikker mot «høst nå» (forutsatt sterk, hemmelig PPK)",
     "tag.ppk": "PPK",
+    "tag.notls": "Ingen kryptering",
     "reg.title": "Systemregister – eier og kritikalitet",
     "reg.sub": "Felter som skanneren ikke kan se (NSA steg 1). Lagres per vert og følger med ved nye skann. Flaggede systemer (høy/kritisk, langtidsbeskyttelse eller internetteksponert) prioriteres først i tiltaksplanen. Påvirker ikke scoren.",
     "reg.host": "Vert",
@@ -591,6 +592,11 @@
       "title": "Sertifikat utløper innen 30 dager",
       "detail": "",
       "fix": "Forny i tide."
+    },
+    "no_tls": {
+      "title": "Tjenesten svarer uten kryptering (ingen TLS)",
+      "detail": "Tjenesten svarte i sin egen protokoll, men tilbyr eller godtar ikke TLS (f.eks. FTP uten AUTH TLS, MySQL uten SSL, SMTP uten STARTTLS). Brukernavn, passord og data går i klartekst og kan leses av alle på nettveien – i dag, ikke bare med en fremtidig kvantedatamaskin.",
+      "fix": "Slå på TLS (minst 1.2, helst 1.3) og krev det, eller bytt til en kryptert protokoll (SFTP/FTPS, databasetilkobling med TLS). Slå av tjenesten hvis den ikke brukes."
     },
     "unverifiable": {
       "title": "Tjenester som ikke kunne verifiseres",

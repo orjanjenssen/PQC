@@ -93,14 +93,20 @@ def hostkey_details(host: str, port: int, timeout: float = 6.0, errors: list | N
             found.append({"type": k.get_name(), "bits": k.get_bits()})
             t.close()
         except Exception as e:  # noqa: BLE001
+            refused = isinstance(e, (ConnectionError, socket.timeout)) or "banner" in str(e).lower()
             if errors is not None:
                 msg = f"vertsnøkkel {pref[0]}: {e.__class__.__name__}: {e}"[:200]
+                if refused:
+                    msg += (" – serveren lukket nye forbindelser; mulig begrensning av gjentatte forbindelser"
+                            " fra samme kilde (f.eks. OpenSSH PerSourcePenalties/MaxStartups eller IP-blokkering)")
                 if msg not in errors:
                     errors.append(msg)
             try:
                 t.close()
             except Exception:
                 pass
+            if refused:
+                break  # ikke hamre videre på en server som avviser oss
     return found
 
 
