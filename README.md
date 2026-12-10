@@ -52,15 +52,16 @@ sudo nano .env        # SCAN_ALLOW, DNS_SERVERS, PQ_USER/PQ_PASS (valgfritt: TLS
 # 3. Bygg og start
 sudo docker compose up -d --build
 sudo docker compose logs -f
+# «port is already allocated»: sett PQ_PORT=<ledig port> i .env og kjør up -d på nytt
 
 # 4. Test
 curl -u pq:<passord> http://localhost:8080/healthz
 ```
 
-Åpne `http://<vm>:8080`. Legg den gjerne bak eksisterende reverse proxy/TLS.
+Åpne `http://<vm>:8080` (eller porten i `PQ_PORT`). Legg den gjerne bak eksisterende reverse proxy/TLS.
 
 **Brannmur:** VM-en må nå målene på portene i de valgte profilene (standard: TCP 22/25/443/465/587/993/995/4443/8443/9443
-og UDP 500; flere med `iot`, `db`, `mgmt` osv. – se `PROFILES` i `app/scanner/engine.py`). Klientene trenger bare TCP 8080 inn.
+og UDP 500; flere med `iot`, `db`, `mgmt` osv. – se `PROFILES` i `app/scanner/engine.py`). Klientene trenger bare TCP 8080 (eller `PQ_PORT`) inn.
 
 Hvis skanneren ikke når nett fra docker-bridgen: sett `network_mode: host` i
 `docker-compose.yml` og fjern `ports`.

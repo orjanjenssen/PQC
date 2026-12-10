@@ -7,7 +7,7 @@ services:
     container_name: pqsjekk
     restart: unless-stopped
     ports:
-      - "8080:8080"          # legg gjerne bak eksisterende reverse proxy med TLS
+      - "${PQ_PORT:-8080}:8080"   # PQ_PORT i .env hvis 8080 er opptatt; legg gjerne bak reverse proxy med TLS
     env_file: .env
     volumes:
       - pqdata:/data
