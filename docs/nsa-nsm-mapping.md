@@ -44,17 +44,27 @@ vises som et eget samsvarsmerke og påvirker ikke risikoscoren (#7).
 
 ## NSM
 
-- NSM har fremskyndet anbefalingen: alle virksomheter bør **straks** starte arbeidet med å erstatte
-  dagens kryptografi med kvantesikker kryptografi. Tidligere sikte var 2030, og NSM begrunner endringen
-  med KI-utviklingen.
-- NSM ser ingen umiddelbar trussel mot algoritmene som brukes i dag.
-- Programvaresignering trekkes fram som særlig krevende.
-- Et **nasjonalt veikart** er varslet. Når det kommer, oppdateres tidslinjen og prioriteringene: #12.
-- Sekundærkilder beskriver NSMs linje som hybrid modus og inventar først. Det samsvarer med NSA steg 1–2.
+Kilde: NSM, «NSM anbefaler en rask overgang til kvantesikker kryptografi», publisert 03.12.2026,
+oppdatert 04.12.2026 (tekst gjengitt fra saken brukeren limte inn). Se også den detaljerte koblingen i
+[nsm-sarbare-algoritmer.md](nsm-sarbare-algoritmer.md).
 
-Kilde: <https://nsm.no/aktuelt/nsm-anbefaler-en-rask-overgang-til-kvantesikker-kryptografi>.
-Sammendraget bygger på søkeresultater; siden kunne ikke leses direkte fra utviklingsmiljøet.
-Les originalen før dokumentet brukes i vedtak.
+- NSM anbefaler at **alle virksomheter umiddelbart begynner** å bytte ut dagens kryptoløsninger med
+  kvantesikker kryptografi. Begrunnelsen er at KI-utviklingen går raskere enn ventet, så tiden til å
+  migrere er «vesentlig kortere enn tidligere antatt» (NSM-direktør Arne Christian Haugstøyl).
+- NSM vurderer at det **ikke er en umiddelbar trussel** mot algoritmene som er i alminnelig bruk i dag.
+- NSM har hevet det **nasjonale cyberrisikonivået til HØYT**.
+- **Programvaresignering** trekkes fram som særlig krevende: sårbare signaturalgoritmer gjør at man ikke
+  kan stole på opprinnelsen til oppdateringer, og uten migrasjon i tide kan sårbarheten bli varig og kreve
+  manuell utskifting av maskinvare.
+- NSMs **fire steg**: (1) vurder risiko, (2) kartlegg egne systemer og kryptobruk (prioriter krypto som
+  beskytter kritisk data/funksjon), (3) lag en strategi (prioriter kritiske systemer, vurder isolering),
+  (4) gjennomfør migrasjonen. Kobling til verktøyet: se [nsm-sarbare-algoritmer.md](nsm-sarbare-algoritmer.md).
+- Et **nasjonalt veikart** med anbefalte frister kommer «innen kort tid», i tråd med anbefalinger fra bl.a.
+  amerikanske myndigheter og EU. Når det foreligger, oppdateres tidslinjen og prioriteringene: #12.
+- NSMs liste over **sårbare algoritmer** (ECDH, MQV, ECDSA, DH, RSA, DSA) er koblet til det skanneren
+  oppdager i [nsm-sarbare-algoritmer.md](nsm-sarbare-algoritmer.md).
+
+Les originalene før dokumentet brukes i vedtak.
 
 ## Cisco-relevans
 

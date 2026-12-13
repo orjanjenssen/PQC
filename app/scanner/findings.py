@@ -9,6 +9,16 @@ from .. import i18n
 
 NGINX_GROUPS = "ssl_ecdh_curve X25519MLKEM768:X25519:secp384r1;   # OpenSSL 3.5+"
 APACHE_GROUPS = "SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:secp384r1   # OpenSSL 3.5+"
+WIN_GROUPS = ("Windows Server 2025 / IIS (Schannel, PowerShell som admin)",
+             "Enable-TlsEccCurve -Name \"X25519_MLKEM768\" -Position 0   # krever Server 2025 + oppdatering fra juli 2026\n"
+             "Get-TlsEccCurve                                           # verifiser rekkefølge; gruppepolicy overstyrer\n"
+             "# Server 2022 eller eldre: sett en hybrid-terminerende tjeneste (nginx/Apache 3.5) foran")
+AWS_ELB = ("AWS ALB/NLB (sikkerhetspolicy)",
+           "aws elbv2 modify-listener --listener-arn <ARN> \\\n  --ssl-policy ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09\n"
+           "# CloudFront støtter hybrid i alle policyer. CLI/CloudFormation/CDK bruker klassisk policy om du ikke navngir PQ-policyen")
+AZURE_FD = ("Azure Front Door",
+            "# Standard og Premium har hybrid på som standard mot klienten (SecP256r1MLKEM768 + X25519MLKEM768).\n"
+            "# Egendefinert policy kan legge til SecP384r1MLKEM1024. Tilkoblingen videre til origin må settes opp separat.")
 
 # nøkkel: (type, alvorlighet, plan-bøtte i dager, [(plattform, eksempel)])
 # Cisco: «Post Quantum Cryptography for SSHv2 sessions» (ip ssh server algorithm kex …)
@@ -93,6 +103,7 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
         ("nginx + OpenSSL 3.5", NGINX_GROUPS),
         ("Apache httpd + OpenSSL 3.5", APACHE_GROUPS),
         ("HAProxy + OpenSSL 3.5", "global\n  ssl-default-bind-curves X25519MLKEM768:X25519:secp384r1"),
+        WIN_GROUPS, AWS_ELB, AZURE_FD,
     ]),
     "no_tls13": ("transition", "medium", 90, [
         ("nginx", "ssl_protocols TLSv1.2 TLSv1.3;"),
