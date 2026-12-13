@@ -45,7 +45,7 @@ Sitater og innhold er gjengitt fra saken brukeren limte inn.
 - NSM vurderer at det **ikke er en umiddelbar trussel** mot algoritmene som er i alminnelig bruk i dag.
 - NSA og NCSC UK har de siste dagene sterkt anbefalt umiddelbar innsats, med utgangspunkt i funn de
   fremste KI-modellene har gjort.
-- NSM har hevet det **nasjonale cyberrisikonivået til HØYT**.
+- NSM hevet det **nasjonale cyberrisikonivået til HØYT** (27.10.2026).
 - **Programvaresignering** (signering/autentisering av programvare, f.eks. ved oppdatering) trekkes fram
   som spesielt utfordrende: sårbare signaturalgoritmer gjør at man ikke kan stole på opprinnelsen til
   oppdateringer, og uten migrasjon i tide kan sårbarheten bli varig og kreve manuell utskifting av maskinvare.
@@ -62,3 +62,19 @@ Sitater og innhold er gjengitt fra saken brukeren limte inn.
 | 4 | **Gjennomfør migrasjonen** | Funn med konfigurasjonseksempler for flere plattformer; ny skanning bekrefter at hybrid/PQC er på plass; observert trafikk (Zeek) viser om klientene faktisk bruker PQ (#11) |
 
 Stegene er NSMs; koblingen til høyre er hvordan dette verktøyet støtter dem, ikke en NSM-vurdering.
+
+### NSMs oversiktsrapport over kryptografiske ressurser – kobling til inventaret
+
+NSM anbefaler (steg 2) at virksomheten lager en oversiktsrapport over kryptografiske ressurser og
+systemer. Innholdet NSM peker på, og hvor det hører hjemme i PQ-sjekk:
+
+| NSM-punkt (per system) | Hvor i PQ-sjekk |
+|---|---|
+| Hvilke algoritmer og kryptografiske funksjoner som brukes, og nøkkellengder | Kryptoinventar (seksjon 04): grupper/chiffer/signatur/nøkkelstørrelse per tjeneste, fra aktiv skanning |
+| Om kryptografien ligger lokalt, i sky eller hybrid | Systemregister per vert (#9): felt for plassering/eierskap settes manuelt – skanningen ser tjenesten, ikke driftsmodellen |
+| Hvilke leverandører som er involvert | Leverandørnøytral gjenkjenning (banner/Server-header/sertifikat) + `inventory.csv`; bekreft og suppler i systemregisteret |
+| Informasjonsverdi og hvor lenge informasjonen må beskyttes | Settes manuelt i systemregisteret (#9); «høst nå»-dimensjonen vekter kritiske kanaler, men kjenner ikke forretningsverdien |
+| Avtaler og planlagt avviklingsdato for systemer/algoritmer | Systemregister (#9) og POA&M (#10): avviklingsdato/eier/tiltak per vert |
+
+Punktene er NSMs; kartleggingen fra verktøyet dekker det som er synlig fra nettet, mens plassering,
+informasjonsverdi, levetid og avtaler må fylles inn manuelt i systemregisteret.
