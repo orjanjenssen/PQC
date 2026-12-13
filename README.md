@@ -221,6 +221,16 @@ klassisk, og servere som bare finnes i trafikken (ikke i skannet). To funn komme
 - API: `POST /api/scans/{id}/traffic` (fila som rå kropp; flere filer legges sammen), `DELETE /api/scans/{id}/traffic`.
 - Demoen importerer eksempellogger fra `demo/zeek/`.
 
+### Kjent sårbarhet: NemesIIS (CVE-2026-142748)
+
+Et eget **rådgivnings-funn** (påvirker ikke PQ-scoren) flagger tjenester som kjører IIS eller klassisk
+ASP.NET, basert passivt på `Server`-, `X-AspNet-Version`- og `X-Powered-By`-headerne skanneren alt leser.
+Det **sender ingen angrepsforespørsel** og påstår **ikke** at verten er sårbar – patchenivået er ikke synlig
+fra nettet. CVE-2026-142748 «NemesIIS» er en kritisk forhåndsautentisert RCE (CVSS 9.8) i klassisk ASP.NET på
+.NET Framework under IIS. Funnet peker til Microsofts .NET-oppdatering fra 8. desember 2026 (krever omstart),
+midlertidige tiltak, og hva man gjør ved mistanke om kompromittering. Bare HTTPS-tjenester i skannet vurderes;
+intern IIS som ikke er eksponert her, og ren HTTP (port 80), sees ikke.
+
 ### CNSA-samsvar
 
 Hver tjeneste får et eget **CNSA-merke** (2.0 / 1.0 / ikke CNSA, `*` = delvis vurdert) med avviksliste i detaljraden,

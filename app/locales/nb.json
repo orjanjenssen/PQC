@@ -47,6 +47,13 @@
     "prof.dns": "DNS-over-TLS",
     "prof.file": "FTP/FTPS",
     "kind.vuln": "Aktuell sårbarhet",
+    "tag.nemesiis": "NemesIIS?",
+    "d.hellorej": "Probe",
+    "d.hellorej.v": "Egenbygd ClientHello ble avvist (streng TLS-stakk, f.eks. Schannel/IIS). Klassisk håndtrykk via standardbiblioteket lyktes, så serveren er klassifisert som klassisk. Hybrid PQ kunne ikke testes utenfra – verifiser lokalt om stakken støtter TLS 1.3 med X25519MLKEM768.",
+    "d.nemesiis": "NemesIIS (CVE-2026-142748)",
+    "d.nemesiis.aspnet": "Klassisk ASP.NET bekreftet fra header – i omfang for CVE-2026-142748. Verifiser at .NET-oppdateringen fra 8.12.2026 er installert og at serveren er startet på nytt. Patchenivå sees ikke fra nettet.",
+    "d.nemesiis.iis": "IIS oppdaget (Server-header). Kan være klassisk ASP.NET (berørt), ASP.NET Core (ikke berørt) eller statisk. Verifiser .NET-versjon og patch lokalt.",
+    "kind.advisory": "Rådgivning",
     "kind.transition": "Overgangsrisiko",
     "kind.info": "Info",
     "kind.good": "På plass",
@@ -251,6 +258,7 @@
     "d.ppk": "PPK (RFC 8784)",
     "d.ppk.v": "støttet – kvantesikker mot «høst nå» (forutsatt sterk, hemmelig PPK)",
     "tag.ppk": "PPK",
+    "tag.notls": "Ingen kryptering",
     "reg.title": "Systemregister – eier og kritikalitet",
     "reg.sub": "Felter som skanneren ikke kan se (NSA steg 1). Lagres per vert og følger med ved nye skann. Flaggede systemer (høy/kritisk, langtidsbeskyttelse eller internetteksponert) prioriteres først i tiltaksplanen. Påvirker ikke scoren.",
     "reg.host": "Vert",
@@ -592,6 +600,16 @@
       "detail": "",
       "fix": "Forny i tide."
     },
+    "iis_nemesiis": {
+      "title": "IIS/ASP.NET: verifiser patch mot NemesIIS (CVE-2026-142748)",
+      "detail": "Én eller flere tjenester kjører IIS eller klassisk ASP.NET. CVE-2026-142748 «NemesIIS» er en kritisk forhåndsautentisert RCE (CVSS 9.8) i klassisk ASP.NET på .NET Framework under IIS, under aktiv utnytting siden 9. desember 2026 (CISA KEV). Dette er en RÅDGIVNING, ikke et bekreftet funn: patchenivået er ikke synlig fra nettet, og skanneren sender ingen angrepsforespørsel. Signalet kommer passivt fra Server-/X-AspNet-Version-/X-Powered-By-headere som skanneren alt leser. Berører Windows Server 2012–2025 og .NET Framework 3.5/4.6.2/4.7–4.7.2/4.8–4.8.1; ASP.NET Core er ikke berørt. Eksponerte produkter inkluderer Exchange (OWA), RD Web Access, WSUS, SharePoint og Citrix-portaler. Merk: bare HTTPS-tjenester i dette skannet vurderes – intern IIS som ikke er eksponert her, og ren HTTP (port 80), sees ikke. Påvirker ikke PQ-scoren.",
+      "fix": "Installer .NET Framework-oppdateringen fra 8. desember 2026 og start serveren på nytt. Verifiser bygget mot Microsoft Security Update Guide. Stol ikke på et 404-svar som bevis på at serveren er trygg."
+    },
+    "no_tls": {
+      "title": "Tjenesten svarer uten kryptering (ingen TLS)",
+      "detail": "Tjenesten svarte i sin egen protokoll, men tilbyr eller godtar ikke TLS (f.eks. FTP uten AUTH TLS, MySQL uten SSL, SMTP uten STARTTLS). Brukernavn, passord og data går i klartekst og kan leses av alle på nettveien – i dag, ikke bare med en fremtidig kvantedatamaskin.",
+      "fix": "Slå på TLS (minst 1.2, helst 1.3) og krev det, eller bytt til en kryptert protokoll (SFTP/FTPS, databasetilkobling med TLS). Slå av tjenesten hvis den ikke brukes."
+    },
     "unverifiable": {
       "title": "Tjenester som ikke kunne verifiseres",
       "detail": "Svarte ikke på håndtrykket, krevde kjent motpart, eller avviste alle forslag.",
@@ -644,6 +662,7 @@
     "none": "Ingen funn som krever tiltak.",
     "kind": {
       "vuln": "Aktuell sårbarhet",
+      "advisory": "Rådgivning",
       "transition": "Overgangsrisiko",
       "info": "Info"
     },

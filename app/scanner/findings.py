@@ -50,22 +50,22 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
         ("ACME (certbot)", "certbot renew"),
     ]),
     "ssh_weak_kex": ("vuln", "medium", 30, [
-        ("Cisco IOS XE", "ip ssh server algorithm kex ecdh-sha2-nistp384 ecdh-sha2-nistp256 diffie-hellman-group16-sha512"),
+        ("Cisco IOS / IOS XE", "ip ssh server algorithm kex ecdh-sha2-nistp384 ecdh-sha2-nistp256\n! Nyere IOS XE: legg gjerne til diffie-hellman-group16-sha512 sist.\n! Ikke ta med *-sha1 (group14-sha1, group-exchange-sha1). Sjekk hva plattformen har:\n!   ip ssh server algorithm kex ?\n! Verifiser: show ip ssh"),
         CISCO_SSH_PQC,
         ("Junos", "set system services ssh key-exchange ecdh-sha2-nistp384"),
         ("OpenSSH (sshd_config)", "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256,ecdh-sha2-nistp384"),
     ]),
     "ssh_weak_enc": ("vuln", "high", 30, [
-        ("Cisco IOS XE", "ip ssh server algorithm encryption aes256-gcm aes128-gcm aes256-ctr aes192-ctr aes128-ctr"),
+        ("Cisco IOS / IOS XE", "ip ssh server algorithm encryption aes256-gcm aes128-gcm aes256-ctr aes192-ctr aes128-ctr\n! Eldre IOS uten GCM: ip ssh server algorithm encryption aes256-ctr aes192-ctr aes128-ctr"),
         ("Junos", "set system services ssh ciphers aes256-ctr"),
         ("OpenSSH (sshd_config)", "Ciphers aes256-gcm@openssh.com,chacha20-poly1305@openssh.com,aes256-ctr,aes128-ctr"),
     ]),
     "ssh_cbc_mac": ("vuln", "low", 30, [
-        ("Cisco IOS XE", "ip ssh server algorithm mac hmac-sha2-512 hmac-sha2-256"),
+        ("Cisco IOS / IOS XE", "ip ssh server algorithm mac hmac-sha2-512 hmac-sha2-256\n! Sjekk navnene på plattformen: ip ssh server algorithm mac ?"),
         ("OpenSSH (sshd_config)", "MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com"),
     ]),
     "ssh_hostkey_alg": ("vuln", "low", 30, [
-        ("Cisco IOS XE", "ip ssh server algorithm hostkey rsa-sha2-512 rsa-sha2-256"),
+        ("Cisco IOS / IOS XE", "ip ssh server algorithm hostkey rsa-sha2-512 rsa-sha2-256\n! Finnes ikke på eldre IOS – da gjenstår oppgradering (se «?»)"),
         ("OpenSSH (sshd_config)", "HostKeyAlgorithms ssh-ed25519,ecdsa-sha2-nistp384,rsa-sha2-512,rsa-sha2-256"),
     ]),
     "ike_weak": ("vuln", "high", 30, [
@@ -116,6 +116,18 @@ META: dict[str, tuple[str, str, int, list[tuple[str, str]]]] = {
     ]),
     "traffic_classical_on_hybrid": ("transition", "low", 90, []),
     "traffic_legacy": ("info", "medium", 30, []),
+    "iis_nemesiis": ("advisory", "high", 30, [
+        ("Windows / .NET Framework (patch)", "Installer .NET Framework-sikkerhetsoppdateringen fra 8. desember 2026 og start serveren PÅ NYTT.\n! Omstart er nødvendig – en patchrapport som sier «installert» mens omstart venter, er ikke trygg.\n! Verifiser bygget mot Microsoft Security Update Guide etterpå. Et 404-svar på en spesiell sti beviser IKKE at serveren er patchet.\n! Berører klassisk ASP.NET på .NET Framework (3.5, 4.6.2, 4.7–4.7.2, 4.8–4.8.1). ASP.NET Core er ikke berørt."),
+        ("Kan ikke patche nå (midlertidig)", "! Legg admin-portaler (RD Web Access, WSUS, Exchange OWA, SharePoint) bak VPN eller IP-allowlist.\n! Deaktiver «legacy path handling» i web.config der det er kompatibelt, eller mål .NET Framework 4.6.2+ (test først).\n! WAF-regler (Akamai/Cloudflare/Azure) er midlertidig dekning, ikke erstatning for patch."),
+        ("Samtidig (relaterte IIS-CVE-er)", "! CVE-2026-145705 «iis2bleed» (http.sys) kan lekke ASP.NET machineKey – egen oppdatering i desember-cumulative.\n! CVE-2026-105519 (native IIS) – egen out-of-band-oppdatering; krever Forms-auth + konfig-baserte tilgangsregler.\n! Rotér ASP.NET machineKey hvis nøkkeleksponering ikke kan utelukkes."),
+        ("Mistanke om kompromittering", "! Patch fjerner ikke en angriper som alt har kjørt kode. Isoler verten FØR omstart (bevar spor).\n! Se etter .aspx/.ashx-webshells i webroot, nye kontoer, ukjente planlagte oppgaver og w3wp.exe som starter cmd.exe/vbc.exe.\n! Rotér machineKey og kontopassord; bygg om fra kjent-god backup ved funn utover enkle oppdagingskommandoer."),
+    ]),
+    "no_tls": ("vuln", "high", 30, [
+        ("vsftpd", "ssl_enable=YES\nforce_local_logins_ssl=YES\nforce_local_data_ssl=YES\nssl_tlsv1_2=YES\nssl_sslv3=NO\nrsa_cert_file=/etc/ssl/certs/ftp.pem\nrsa_private_key_file=/etc/ssl/private/ftp.key"),
+        ("MySQL / MariaDB (my.cnf)", "[mysqld]\nrequire_secure_transport = ON\ntls_version = TLSv1.2,TLSv1.3\nssl_cert = /etc/mysql/server-cert.pem\nssl_key  = /etc/mysql/server-key.pem"),
+        ("PostgreSQL (postgresql.conf + pg_hba.conf)", "ssl = on\nssl_min_protocol_version = 'TLSv1.2'\n# pg_hba.conf: bruk «hostssl» i stedet for «host»"),
+        ("Postfix (main.cf)", "smtpd_tls_security_level = may\nsmtpd_tls_cert_file = /etc/ssl/certs/mail.pem\nsmtpd_tls_key_file = /etc/ssl/private/mail.key\nsmtpd_tls_mandatory_protocols = >=TLSv1.2"),
+    ]),
     "expiring": ("info", "low", 30, []),
     "unverifiable": ("info", "low", 90, []),
     "hybrid_ok": ("good", "low", 365, []),
