@@ -270,3 +270,5 @@ det er for virksomheter som følger NSAs CNSA-krav. Regler og forbehold: [docs/n
 - Zeek-importen er testet mot logger skrevet etter Zeeks dokumenterte format, ikke mot en ekte Zeek-installasjon.
   Hybridgruppen kan stå som `X25519MLKEM768` eller `unknown-4588` i `curve` – begge gjenkjennes.
 - Kobling mot NSA-advisory PP-26-4956, CNSA 2.0 og NSM: [`docs/nsa-nsm-mapping.md`](docs/nsa-nsm-mapping.md).
+- NSMs liste over sårbare algoritmer og de fire migrasjonsstegene, koblet til det skanneren oppdager:
+  [`docs/nsm-sarbare-algoritmer.md`](docs/nsm-sarbare-algoritmer.md).
